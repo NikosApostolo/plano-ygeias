@@ -100,9 +100,8 @@ const reasons={
  pregnancy:['Η εγκυμοσύνη και ο θηλασμός απαιτούν εξατομικευμένη φροντίδα.','Pregnancy and breastfeeding require individual care.'],
  ed:['Για ιστορικό διατροφικής διαταραχής προτίμησε υποστήριξη από κατάλληλο επαγγελματία.','For an eating-disorder history, seek support from a qualified professional.'],
  medical:['Η κατάσταση ή η αγωγή που δήλωσες χρειάζεται αξιολόγηση από επαγγελματία υγείας.','The condition or medication you reported needs review by a health professional.'],
- target:['Το βάρος-στόχος πέφτει κάτω από το όριο αναφοράς για χαμηλό ΔΜΣ ενηλίκων.','Your target is below the adult underweight BMI screening threshold.'],
+ target:['Ο στόχος αποθηκεύτηκε. Το βάρος-στόχος είναι κάτω από το όριο για χαμηλό βάρος, οπότε δεν δημιουργείται πλάνο απώλειας. Δοκίμασε υψηλότερο βάρος-στόχο ή συντήρηση.','Your goal is saved. The target weight is below the underweight threshold, so a weight-loss plan is unavailable. Try a higher target weight or maintenance.'],
  underweight:['Ο τρέχων ΔΜΣ σου είναι κάτω από το όριο του εργαλείου για εξατομικευμένο πλάνο. Για προσωπικές οδηγίες, μίλησε με επαγγελματία υγείας.','Your current BMI is below the tool’s limit for a personalized plan. For individual guidance, speak with a health professional.'],
- bmi:['Ο τρέχων ΔΜΣ σου είναι κάτω από το όριο που χρησιμοποιεί η εφαρμογή για πλάνο απώλειας βάρους.','Your current BMI is below the app’s threshold for a weight-loss plan.'],
  allergy:['Η βιβλιοθήκη δεν μπορεί να ελέγξει την αλλεργία ή τη διατροφική ανάγκη που δήλωσες.','The recipe library cannot check the allergy or dietary requirement you reported.'],
  coefficient:['Το πεδίο «Φύλο για την εκτίμηση θερμίδων» έμεινε κενό. Συμπλήρωσέ το στο προφίλ για να δημιουργήσεις πλάνο με θερμίδες.','The “Sex for the calorie estimate” field is blank. Set it in your profile to build a plan with a calorie target.'],
  intake:['Η εκτίμηση πέφτει σε επίπεδο που απαιτεί επαγγελματική επίβλεψη.','The estimate falls into a range that requires specialist supervision.'],
@@ -112,7 +111,7 @@ function eligibility(d){
  if(e.reasons.length){
    const messages=e.reasons.map(code=>`<li>${esc(pair(reasons[code]))}</li>`).join('');
    const onlyEstimate=e.reasons.length===1&&e.reasons[0]==='coefficient';
-   const canMaintain=p.goalMode!=='maintain'&&e.reasons.every(x=>['target','bmi','intake'].includes(x))&&estimate({...p,goalMode:'maintain'},state.today).start!==null;
+   const canMaintain=p.goalMode!=='maintain'&&e.reasons.every(x=>['target','intake'].includes(x))&&estimate({...p,goalMode:'maintain'},state.today).start!==null;
    return note(`<strong>${onlyEstimate?tr('Λείπει ένα στοιχείο για το πλάνο','One detail is needed for your plan'):tr('Πλάνο μη διαθέσιμο','Personalized plan unavailable')}</strong><ul>${messages}</ul><div class="actions">${link(tr('Επεξεργασία προφίλ','Edit profile'),'profile')}${canMaintain?btn(tr('Επιλογή συντήρησης','Choose maintenance'),'maintain'):''}${onlyEstimate&&page()!=='meals'?link(tr('Δες τις συνταγές','Browse recipes'),'meals'):''}</div>`,true);
  }
  if(e.borderline)return note(`<strong>${tr('Ο στόχος χρειάζεται περισσότερο χρόνο.','Your goal needs more time.')}</strong><p>${tr(`Δοκίμασε τουλάχιστον ${e.minimumWeeks} εβδομάδες.`,`Try at least ${e.minimumWeeks} weeks.`)}</p><div class="actions">${btn(tr('Δοκίμασε μεγαλύτερη διάρκεια','Use a longer timeline'),'extend',`data-weeks="${e.minimumWeeks}"`)}${btn(tr('Επιλογή συντήρησης','Choose maintenance'),'maintain')}</div>`,true);

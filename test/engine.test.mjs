@@ -38,7 +38,7 @@ test('Invalid forms and overly fast timelines cannot produce a plan', () => {
 test('Restricted profiles, low intakes and missing coefficients block personalization', () => {
  for(const [override,why] of [
   [{age:17},'age'],[{pregnancy:true},'pregnancy'],[{ed:true},'ed'],[{medical:true},'medical'],
-  [{goal:40},'target'],[{weight:45},'underweight'],[{weight:61},'bmi'],[{coef:''},'coefficient'],[{otherAllergy:true},'allergy'],
+  [{goal:40},'target'],[{weight:45},'underweight'],[{coef:''},'coefficient'],[{otherAllergy:true},'allergy'],
   [{age:65,height:140,weight:50,activity:'seated'},'intake'],
  ]){
    const p={...demo,...override};
@@ -47,6 +47,23 @@ test('Restricted profiles, low intakes and missing coefficients block personaliz
  }
  assert.ok(exercise({...demo,medical:true},estimate(demo,date)).every(x=>x===null));
  assert.ok(exercise({...demo,limitation:'review'},estimate(demo,date)).every(x=>x===null));
+});
+
+test('Current BMI below 25 allows weight-loss planning above the underweight threshold', () => {
+ const p={...demo,height:180,weight:80,coef:'male',goalMode:'target',goal:76};
+ assert.deepEqual(validate(p,date),[]);
+ const e=estimate(p,date);
+ assert.ok(e.bmi<25);
+ assert.deepEqual(e.reasons,[]);
+ assert.equal(weekly(p)?.length,7);
+ assert.equal(weekly({...p,goalMode:'lose',goal:4})?.length,7);
+ const boundary={...p,height:200,goal:74};
+ assert.equal(estimate(boundary,date).targetBmi,18.5);
+ assert.equal(weekly(boundary)?.length,7);
+ const tooLow={...boundary,goal:73.9};
+ assert.deepEqual(validate(tooLow,date),[]);
+ assert.ok(estimate(tooLow,date).reasons.includes('target'));
+ assert.equal(weekly(tooLow),null);
 });
 
 test('Seven days contain four meals, and calories sum from ingredient values and edible grams', () => {

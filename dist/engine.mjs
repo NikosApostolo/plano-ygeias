@@ -4,7 +4,7 @@ import { recipes } from './recipes.mjs';
 
 export const dayMs = 86400000;
 export const slots = ['breakfast','lunch','dinner','snack'];
-export const reasonOrder = ['age','pregnancy','ed','medical','target','underweight','bmi','allergy','coefficient','intake'];
+export const reasonOrder = ['age','pregnancy','ed','medical','target','underweight','allergy','coefficient','intake'];
 export const activity = { seated:1.2, light:1.375, moderate:1.55, active:1.725 };
 export const demo = {
  age:36,height:175,weight:87,coef:'female',goalMode:'lose',goal:5,timeMode:'weeks',weeks:16,date:'',
@@ -33,10 +33,9 @@ export function estimate(p, today=localDate()) {
  if(p.medical) reasons.push('medical');
  if(p.goalMode!=='maintain'&&targetBmi<18.5) reasons.push('target');
  if(bmi<18.5) reasons.push('underweight');
- else if(p.goalMode!=='maintain'&&bmi<25) reasons.push('bmi');
  if(p.otherAllergy) reasons.push('allergy');
  if(!['female','male'].includes(p.coef)) reasons.push('coefficient');
- const eligible=reasons.every(x=>['target','underweight','bmi'].includes(x));
+ const eligible=reasons.every(x=>x==='target'||x==='underweight');
  const ree=eligible?10*p.weight+6.25*p.height-5*p.age+(p.coef==='male'?5:-161):null;
  const maintenance=ree===null?null:ree*activity[p.activity];
  // Conservative product rule. This estimate has no time-to-goal prediction.
