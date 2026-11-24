@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { foods } from '../dist/foods.mjs';
+import { prices } from '../dist/prices.mjs';
+import { recipes } from '../dist/recipes.mjs';
+import { basket, budgetSwap, dayNutrition, demo, estimate, exercise, makePlan, nutrients, optionsFor,
+ purchaseGrams, safeRecipe, validate, weightTrend } from '../dist/engine.mjs';
+
+const date = '2026-11-24';
+const weekly = p => makePlan(p,estimate(p,date));
+const oneIngredient = (id,grams) => [{id:'fixture',items:{[id]:grams}}];
+const fixturePlan = [[{id:'fixture',scale:1}]];
+const dryLentils = {store:'Fixture',price:2,pack:500,date,region:''};
+
+test('Mifflin–St Jeor and maintenance arithmetic match independent reference calculations', () => {
+ const e=estimate(demo,date);
+ assert.equal(e.ree,1622.75);
+ assert.equal(e.maintenance,2231.28125);
+ assert.equal(e.start,1975);
+ assert.equal(e.pace,0.3125);
+ assert.equal(e.target,82);
+ assert.equal(estimate({...demo,coef:'male'},date).ree-e.ree,166);
+ assert.equal(estimate({...demo,goalMode:'maintain'},date).start,2225);
+ assert.equal(estimate({...demo,timeMode:'date',date:'2027-03-16'},date).weeks,16);
+});
+
+test('Invalid forms and overly fast timelines cannot produce a plan', () => {
+ assert.deepEqual(validate({...demo,goal:0},date),['goal']);
+ assert.deepEqual(validate({...demo,date,timeMode:'date'},date),['date']);
+ assert.deepEqual(validate({...demo,date:'2027-02-29',timeMode:'date'},date),['date']);
+ const p={...demo,weeks:1};
+ const e=estimate(p,date);
+ assert.equal(e.minimumWeeks,6);
+ assert.equal(weekly(p),null);
+ assert.ok(weekly({...p,weeks:e.minimumWeeks}));
+});
+
+test('Restricted profiles, low intakes and missing coefficients block personalization', () => {
+ for(const [override,why] of [
+  [{age:17},'age'],[{pregnancy:true},'pregnancy'],[{ed:true},'ed'],[{medical:true},'medical'],
+  [{goal:40},'target'],[{weight:61},'bmi'],[{coef:''},'coefficient'],[{otherAllergy:true},'allergy'],
+  [{age:65,height:140,weight:50,activity:'seated'},'intake'],
+ ]){
+   const p={...demo,...override};
+   assert.ok(estimate(p,date).reasons.includes(why),why);
+   assert.equal(weekly(p),null,why);
+ }
+ assert.ok(exercise({...demo,medical:true},estimate(demo,date)).every(x=>x===null));
+ assert.ok(exercise({...demo,limitation:'review'},estimate(demo,date)).every(x=>x===null));
+});
+
+test('Seven days contain four meals, and calories sum from ingredient values and edible grams', () => {
+ const plan=weekly(demo);
+ assert.equal(plan.length,7);
+ for(const day of plan){
+   assert.equal(day.length,4);
+   const independent=day.flatMap(({id,scale})=>Object.entries(recipes.find(r=>r.id===id).items)
+    .map(([ingredient,grams])=>Math.max(1,Math.round(grams*scale))*foods[ingredient].n[0]))
+    .reduce((a,b)=>a+b,0)/100;
+   assert.ok(Math.abs(independent-dayNutrition(day)[0])<1e-8);
+   assert.ok(Math.abs(independent-1975)<25);
+ }
+ const ref=[{id:'reference',items:{yogurt:200,oats:50,banana:120,walnut:15}}];
+ assert.ok(Math.abs(nutrients({id:'reference',scale:1},ref)[0]-540.4)<1e-8);
+});
+
+test('Vegetarian plans and all offered swaps respect exclusions', () => {
+ const p={...demo,diet:'veg',allergens:['dairy','nuts']};
+ const plan=weekly(p);
+ assert.ok(plan);
+ let total=0;
+ for(let i=0;i<7;i++)for(let j=0;j<4;j++){
+   const offered=[plan[i][j],...optionsFor(plan,i,j,p)];
+   total+=offered.length-1;
+   for(const entry of offered)assert.ok(safeRecipe(recipes.find(x=>x.id===entry.id),p));
+ }
+ assert.ok(total>0);
+});
+
+test('Allocated lentil cost and full-pack checkout match the independent shopping example', () => {
+ const config={book:oneIngredient('lentils',200),overrides:{lentils:dryLentils},today:date};
+ const original=basket(fixturePlan,config);
+ assert.equal(original.cost,.8);
+ assert.equal(original.total,2);
+ assert.equal(original.rows[0].left,300);
+ const withPantry=basket(fixturePlan,{...config,pantry:{lentils:250}});
+ assert.equal(withPantry.cost,.8);
+ assert.equal(withPantry.total,0);
+ assert.equal(withPantry.rows[0].left,50);
+ const twoPortions=basket([...fixturePlan,...fixturePlan],config);
+ assert.equal(twoPortions.total,2);
+ assert.equal(twoPortions.rows[0].left,100);
+});
+
+test('Snapshot rows cover all ingredients and checkout matches independent pack rounding', () => {
+ assert.deepEqual(Object.keys(prices).sort(),Object.keys(foods).sort());
+ const plan=weekly(demo);
+ const b=basket(plan,{today:date,store:'Σκλαβενίτης'});
+ let cents=0;
+ for(const row of b.rows){
+   const offer=prices[row.id].find(x=>x.store==='Σκλαβενίτης');
+   const gross=Math.ceil(row.g/(offer.yield??foods[row.id].yield??1)-1e-9);
+   cents+=Math.round(offer.price*100*(offer.loose?gross/offer.pack:Math.ceil(gross/offer.pack)));
+ }
+ assert.equal(b.total,cents/100);
+ assert.equal(b.total,63.72);
+ assert.equal(purchaseGrams('sardines',70,{yield:.7}),100);
+});
+
+test('Incomplete baskets, price age, promotions and budget comparisons are explicit', () => {
+ const plan=weekly(demo);
+ const normal=basket(plan,{today:date});
+ assert.equal(normal.complete,true);
+ assert.ok(normal.stale>0);
+ assert.ok(basket(plan,{today:'2026-12-09'}).stale>normal.stale);
+ const missing=basket(plan,{today:date,overrides:{lentils:null}});
+ assert.equal(missing.complete,false);
+ assert.equal(missing.cashKnown,missing.needed-1);
+ assert.ok(!missing.stores.includes('Σκλαβενίτης'));
+ const p={...demo,budget:12};
+ const proposed=budgetSwap(plan,p,{today:date});
+ assert.ok(proposed);
+ assert.equal(Math.round((basket(proposed.next,{today:date}).total-normal.total)*100)/100,proposed.delta);
+ assert.ok(proposed.delta<0);
+});
+
+test('Weight history groups dates by local-calendar Monday', () => {
+ assert.deepEqual(weightTrend({'2026-11-24':87,'2026-11-28':86,'2026-11-30':85}),[
+  {date:'2026-11-23',count:2,mean:86.5},{date:'2026-11-30',count:1,mean:85},
+ ]);
+});
