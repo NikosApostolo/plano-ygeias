@@ -2,7 +2,7 @@
 
 A Greek-first, browser-local prototype for planning seven days of Mediterranean-style meals, activity, groceries and checkout costs. The interface also supports English.
 
-**[Open the public demo](https://plano-ygeias-demo.nickaposto04.chatgpt.site/)** — no sign-in required. Browse a sample weekly menu, home and gym workouts, and an interactive grocery-cost estimate.
+**[Open the full web app](https://plano-ygeias.nickaposto04.chatgpt.site/)** — no sign-in required. Build a personalized plan and use the meal, exercise, grocery, and progress tools.
 
 ## Run locally
 
@@ -30,7 +30,7 @@ node --test
 | `dist/prices.mjs` | Source-linked retailer snapshot checked on 24 November 2026 |
 | `test/engine.test.mjs` | Calculation and eligibility regression tests |
 
-The prototype needs no app account or API keys. User profile data, local overrides, and check-ins stay in the browser. A host can separately require access to the private site.
+The prototype needs no app account or API keys. User profile data, local overrides, and check-ins stay in the browser. The hosted app opens without sign-in.
 
 ## Calculation methods and sources
 
@@ -40,7 +40,7 @@ Estimated resting energy expenditure is `10 × weight in kg + 6.25 × height in 
 
 For weight-loss goals, the prototype subtracts 12% of estimated maintenance, capped at 500 kcal per day. Maintenance goals use the maintenance estimate directly. Both estimates round to the nearest 25 kcal. The requested pace is the weight difference divided by the selected duration. The prototype flags a requested pace above 0.9 kg per week and offers a longer duration. It does not predict a completion date.
 
-Personalization is limited to ages 20–65. The screening rules also pause plans for pregnancy, breastfeeding, a reported eating disorder or medical concern, an unsupported allergy, or a missing calorie-estimate field. The prototype screens for underweight at BMI below 18.5. It accepts a lower target weight even when current BMI is below 25. A current or target BMI below 18.5 blocks automated weight-loss guidance. The user's goal stays saved, and the app withholds a calorie target at or below 1,200 kcal per day. These are prototype eligibility rules and require clinical review before public release.
+Personalization is limited to ages 20–65. The screening rules also pause plans for pregnancy, breastfeeding, a reported eating disorder or medical concern, an unsupported allergy, or a missing calorie-estimate field. The prototype screens for underweight at BMI below 18.5. It accepts a lower target weight even when current BMI is below 25. A current or target BMI below 18.5 blocks automated weight-loss guidance. The user's goal stays saved, and the app withholds a calorie target at or below 1,200 kcal per day. Clinical review of these prototype eligibility rules is pending.
 
 - [Mifflin et al., 1990](https://pubmed.ncbi.nlm.nih.gov/2305711/)
 - [CDC adult BMI categories](https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html)
