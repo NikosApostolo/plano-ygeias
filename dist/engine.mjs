@@ -4,12 +4,12 @@ import { recipes } from './recipes.mjs';
 
 export const dayMs = 86400000;
 export const slots = ['breakfast','lunch','dinner','snack'];
-export const reasonOrder = ['age','pregnancy','ed','medical','target','bmi','allergy','coefficient','intake'];
+export const reasonOrder = ['age','pregnancy','ed','medical','target','underweight','bmi','allergy','coefficient','intake'];
 export const activity = { seated:1.2, light:1.375, moderate:1.55, active:1.725 };
 export const demo = {
  age:36,height:175,weight:87,coef:'female',goalMode:'lose',goal:5,timeMode:'weeks',weeks:16,date:'',
  activity:'light',diet:'any',allergens:[],otherAllergy:false, cook:20,budget:48,region:'Αττική',level:'beginner',
- equipment:'band',minutes:20,limitation:'none',batch:true,pregnancy:false,ed:false,medical:false,gender:'',
+ equipment:'band',minutes:20,limitation:'none',batch:true,pregnancy:false,ed:false,medical:false,
 };
 export function dayNumber(date) {
  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
@@ -32,10 +32,11 @@ export function estimate(p, today=localDate()) {
  if(p.ed) reasons.push('ed');
  if(p.medical) reasons.push('medical');
  if(p.goalMode!=='maintain'&&targetBmi<18.5) reasons.push('target');
- if(bmi<18.5||(p.goalMode!=='maintain'&&bmi<25)) reasons.push('bmi');
+ if(bmi<18.5) reasons.push('underweight');
+ else if(p.goalMode!=='maintain'&&bmi<25) reasons.push('bmi');
  if(p.otherAllergy) reasons.push('allergy');
  if(!['female','male'].includes(p.coef)) reasons.push('coefficient');
- const eligible=reasons.every(x=>x==='target'||x==='bmi');
+ const eligible=reasons.every(x=>['target','underweight','bmi'].includes(x));
  const ree=eligible?10*p.weight+6.25*p.height-5*p.age+(p.coef==='male'?5:-161):null;
  const maintenance=ree===null?null:ree*activity[p.activity];
  // Conservative product rule. This estimate has no time-to-goal prediction.
@@ -68,9 +69,11 @@ export const nutrients=(entry,book=recipes)=>ingredients(entry,book).reduce((tot
 export const dayNutrition=(day,book=recipes)=>day.reduce((a,e)=>sum(a,nutrients(e,book)),[0,0,0,0,0]);
 const dayProduce=(day,book)=>day.flatMap(e=>ingredients(e,book)).reduce((sum,[id,g])=>
   sum+(['banana','apple','orange','carrot','tomato','cucumber','onion','greens','zucchini'].includes(id)?g:0),0);
+export const recipesForSlot=(p,type,book=recipes)=>
+ book.filter(r=>r.type===type&&r.active<=p.cook&&safeRecipe(r,p));
 export function makePlan(p, e, book=recipes) {
  if(e.start===null||e.borderline) return null;
- const pool=slots.map(type=>book.filter(r=>r.type===type&&r.active<=p.cook&&safeRecipe(r,p)));
+ const pool=slots.map(type=>recipesForSlot(p,type,book));
  if(pool.some(x=>!x.length)) return null;
  const use={};
  const plan=[];

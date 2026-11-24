@@ -38,7 +38,7 @@ test('Invalid forms and overly fast timelines cannot produce a plan', () => {
 test('Restricted profiles, low intakes and missing coefficients block personalization', () => {
  for(const [override,why] of [
   [{age:17},'age'],[{pregnancy:true},'pregnancy'],[{ed:true},'ed'],[{medical:true},'medical'],
-  [{goal:40},'target'],[{weight:61},'bmi'],[{coef:''},'coefficient'],[{otherAllergy:true},'allergy'],
+  [{goal:40},'target'],[{weight:45},'underweight'],[{weight:61},'bmi'],[{coef:''},'coefficient'],[{otherAllergy:true},'allergy'],
   [{age:65,height:140,weight:50,activity:'seated'},'intake'],
  ]){
    const p={...demo,...override};

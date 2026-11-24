@@ -2,12 +2,21 @@ import { foods } from './foods.mjs';
 import { recipes } from './recipes.mjs';
 import { prices } from './prices.mjs';
 import { demo, slots, localDate, dayNumber, validate, estimate, makePlan, basket, ingredients, nutrients,
- dayNutrition, optionsFor, budgetSwap, exercise, weightTrend, safeRecipe } from './engine.mjs';
+ dayNutrition, optionsFor, budgetSwap, exercise, weightTrend, safeRecipe, recipesForSlot } from './engine.mjs';
 
 const key='plano-ygeias-v1';
 const clean=()=>({lang:0,profile:null,plan:null,today:localDate(),pantry:{},prices:{},edits:{},weights:{},store:'',checked:[],isDemo:false});
 let state=clean();
-try { const saved=localStorage.getItem(key); if(saved) state={...state,...JSON.parse(saved)}; } catch {}
+try {
+ const saved=localStorage.getItem(key);
+ if(saved){
+   state={...state,...JSON.parse(saved)};
+   if(state.profile&&Object.hasOwn(state.profile,'gender')){
+     delete state.profile.gender;
+     localStorage.setItem(key,JSON.stringify(state));
+   }
+ }
+} catch {}
 let lang=state.lang, day=0, banner='', showOnlySafe=true, printFrom='dashboard';
 const qs=s=>document.querySelector(s);
 const tr=(el,en)=>lang?en:el;
@@ -92,19 +101,27 @@ const reasons={
  ed:['Για ιστορικό διατροφικής διαταραχής προτίμησε υποστήριξη από κατάλληλο επαγγελματία.','For an eating-disorder history, seek support from a qualified professional.'],
  medical:['Η κατάσταση ή η αγωγή που δήλωσες χρειάζεται αξιολόγηση από επαγγελματία υγείας.','The condition or medication you reported needs review by a health professional.'],
  target:['Το βάρος-στόχος πέφτει κάτω από το όριο αναφοράς για χαμηλό ΔΜΣ ενηλίκων.','Your target is below the adult underweight BMI screening threshold.'],
- bmi:['Με τα στοιχεία που έδωσες, το πλάνο απώλειας βάρους δεν είναι διαθέσιμο.','A weight-loss plan is unavailable for the details you entered.'],
+ underweight:['Ο τρέχων ΔΜΣ σου είναι κάτω από το όριο του εργαλείου για εξατομικευμένο πλάνο. Για προσωπικές οδηγίες, μίλησε με επαγγελματία υγείας.','Your current BMI is below the tool’s limit for a personalized plan. For individual guidance, speak with a health professional.'],
+ bmi:['Ο τρέχων ΔΜΣ σου είναι κάτω από το όριο που χρησιμοποιεί η εφαρμογή για πλάνο απώλειας βάρους.','Your current BMI is below the app’s threshold for a weight-loss plan.'],
  allergy:['Η βιβλιοθήκη δεν μπορεί να ελέγξει την αλλεργία ή τη διατροφική ανάγκη που δήλωσες.','The recipe library cannot check the allergy or dietary requirement you reported.'],
- coefficient:['Συμπλήρωσε το πεδίο φύλου για εκτίμηση θερμίδων ή δες τις συνταγές.','To get a calorie estimate, complete the sex field. You can still browse recipes.'],
+ coefficient:['Το πεδίο «Φύλο για την εκτίμηση θερμίδων» έμεινε κενό. Συμπλήρωσέ το στο προφίλ για να δημιουργήσεις πλάνο με θερμίδες.','The “Sex for the calorie estimate” field is blank. Set it in your profile to build a plan with a calorie target.'],
  intake:['Η εκτίμηση πέφτει σε επίπεδο που απαιτεί επαγγελματική επίβλεψη.','The estimate falls into a range that requires specialist supervision.'],
 };
 function eligibility(d){
  const {e,p,plan}=d;
  if(e.reasons.length){
    const messages=e.reasons.map(code=>`<li>${esc(pair(reasons[code]))}</li>`).join('');
-   return note(`<strong>${tr('Πλάνο μη διαθέσιμο','Personalized plan unavailable')}</strong><ul>${messages}</ul><div class="actions">${link(tr('Επεξεργασία προφίλ','Edit profile'),'profile')}${p.goalMode!=='maintain'&&e.reasons.every(x=>['target','bmi','intake'].includes(x))&&e.bmi>=18.5?btn(tr('Επιλογή συντήρησης','Choose maintenance'),'maintain'):''}</div>`,true);
+   const onlyEstimate=e.reasons.length===1&&e.reasons[0]==='coefficient';
+   const canMaintain=p.goalMode!=='maintain'&&e.reasons.every(x=>['target','bmi','intake'].includes(x))&&estimate({...p,goalMode:'maintain'},state.today).start!==null;
+   return note(`<strong>${onlyEstimate?tr('Λείπει ένα στοιχείο για το πλάνο','One detail is needed for your plan'):tr('Πλάνο μη διαθέσιμο','Personalized plan unavailable')}</strong><ul>${messages}</ul><div class="actions">${link(tr('Επεξεργασία προφίλ','Edit profile'),'profile')}${canMaintain?btn(tr('Επιλογή συντήρησης','Choose maintenance'),'maintain'):''}${onlyEstimate&&page()!=='meals'?link(tr('Δες τις συνταγές','Browse recipes'),'meals'):''}</div>`,true);
  }
  if(e.borderline)return note(`<strong>${tr('Ο στόχος χρειάζεται περισσότερο χρόνο.','Your goal needs more time.')}</strong><p>${tr(`Δοκίμασε τουλάχιστον ${e.minimumWeeks} εβδομάδες.`,`Try at least ${e.minimumWeeks} weeks.`)}</p><div class="actions">${btn(tr('Δοκίμασε μεγαλύτερη διάρκεια','Use a longer timeline'),'extend',`data-weeks="${e.minimumWeeks}"`)}${btn(tr('Επιλογή συντήρησης','Choose maintenance'),'maintain')}</div>`,true);
- if(!plan)return note(`<p>${tr('Δεν βρέθηκε πλήρες μενού για τις επιλογές σου. Δοκίμασε περισσότερο χρόνο μαγειρέματος ή δες τις συμβατές συνταγές.','There is no full menu for your settings. Allow more cooking time or browse matching recipes.')}</p><div class="actions">${link(tr('Ρυθμίσεις πλάνου','Plan settings'),'profile')}${page()!=='meals'?link(tr('Συνταγές','Recipes'),'meals'):''}</div>`,true);
+ if(!plan){
+   const missing=slots.flatMap((slot,i)=>recipesForSlot(p,slot,d.book).length?[]:[names()[i]]);
+   const message=missing.length?tr(`Δεν βρέθηκαν συμβατές συνταγές για ${missing.join(', ')} με τις τρέχουσες επιλογές σου. Μπορείς να αλλάξεις τον χρόνο προετοιμασίας ή να δεις τις διαθέσιμες συνταγές.`,`No matching recipes for ${missing.join(', ')}. You can adjust the prep time or browse the available recipes.`):
+   tr('Οι διαθέσιμες μερίδες δεν καλύπτουν τον εκτιμώμενο στόχο θερμίδων. Μπορείς να δεις τις συνταγές μεμονωμένα.','Available portions do not cover your estimated calorie target. You can still browse individual recipes.');
+   return note(`<p>${esc(message)}</p><div class="actions">${link(tr('Ρυθμίσεις πλάνου','Plan settings'),'profile')}${page()!=='meals'?link(tr('Συνταγές','Recipes'),'meals'):''}</div>`,true);
+ }
  return '';
 }
 const chooser=()=>`<div class="day-picker" role="group" aria-label="${tr('Ημέρα πλάνου','Plan day')}">${days().map((d,i)=>`<button type="button" data-action="day" data-day="${i}" aria-pressed="${i===day}" aria-label="${dayNames()[i]}">${d}</button>`).join('')}</div>`;
@@ -197,8 +214,7 @@ function profilePage(d){
  ${field(tr('Ηλικία (έτη)','Age (years)'),num('age',p.age,'min="1" max="120"'))}
  ${field(tr('Ύψος (cm)','Height (cm)'),num('height',p.height,'step="any"'))}
  ${field(tr('Τρέχον βάρος (kg)','Current weight (kg)'),num('weight',p.weight,'step="any"'))}
- ${field(tr('Φύλο για την εκτίμηση θερμίδων','Sex for the calorie estimate'),sel('coef',p.coef,[['',tr('Παράλειψη','Skip')],['female',tr('Γυναίκα','Female')],['male',tr('Άνδρας','Male')]]),tr('Προαιρετικό. Χωρίς αυτό το πεδίο μπορείς να δεις τις συνταγές.','Optional. You can browse recipes if you skip this.'))}
- ${field(tr('Ταυτότητα φύλου (προαιρετική)','Gender identity (optional)'),input('gender',p.gender,'text','maxlength="60"'),tr('Χρησιμοποιείται μόνο ως προαιρετικό στοιχείο προφίλ.','Used only as an optional profile detail.'))}
+ ${field(tr('Φύλο για την εκτίμηση θερμίδων','Sex for the calorie estimate'),sel('coef',p.coef,[['',tr('Χωρίς επιλογή','No selection')],['female',tr('Γυναίκα','Female')],['male',tr('Άνδρας','Male')]]),tr('Απαραίτητο για πλάνο με θερμίδες. Μπορείς να το αφήσεις κενό και να δεις τις συνταγές.','Needed for a plan with a calorie target. You can leave it blank and browse recipes.'))}
  ${field(tr('Πόλη ή περιοχή (προαιρετική)','City or region (optional)'),input('region',p.region,'text','maxlength="70" placeholder="Αττική"'))}
  ${field(tr('Συνήθης καθημερινή κίνηση','Usual daily activity'),sel('activity',p.activity,[['seated',tr('Κυρίως καθιστική','Mostly seated')],['light',tr('Λίγη καθημερινή κίνηση','Light daily movement')],['moderate',tr('Μέτρια καθημερινή κίνηση','Moderate daily activity')],['active',tr('Έντονη καθημερινή κίνηση','Very active')]]),tr('Σκέψου μια τυπική εβδομάδα, πριν προσθέσεις νέες προπονήσεις.','Think of a typical week before adding new workouts.'))}
  </div></section>
@@ -406,7 +422,7 @@ function getProfile(form){
  const data=new FormData(form);
  const string=k=>String(data.get(k)??'').trim();
  const number=k=>string(k)?Number(string(k)):NaN;
- return {...demo,...Object.fromEntries(['goalMode','timeMode','date','coef','gender','region','activity','diet','level','equipment','limitation'].map(k=>[k,string(k)])),
+ return {...demo,...Object.fromEntries(['goalMode','timeMode','date','coef','region','activity','diet','level','equipment','limitation'].map(k=>[k,string(k)])),
  ...Object.fromEntries(['age','height','weight','goal','weeks','cook','minutes'].map(k=>[k,number(k)])),
  budget:string('budget')?number('budget'):null,
  ...Object.fromEntries(['pregnancy','ed','medical','otherAllergy','batch'].map(k=>[k,data.has(k)])),
