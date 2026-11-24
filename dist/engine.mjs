@@ -1,6 +1,7 @@
 import { foods } from './foods.mjs';
 import { prices } from './prices.mjs';
 import { recipes } from './recipes.mjs';
+export { exercise } from './workouts.mjs';
 
 export const dayMs = 86400000;
 export const slots = ['breakfast','lunch','dinner','snack'];
@@ -9,7 +10,7 @@ export const activity = { seated:1.2, light:1.375, moderate:1.55, active:1.725 }
 export const demo = {
  age:36,height:175,weight:87,coef:'female',goalMode:'lose',goal:5,timeMode:'weeks',weeks:16,date:'',
  activity:'light',diet:'any',allergens:[],otherAllergy:false, cook:20,budget:48,region:'Αττική',level:'beginner',
- equipment:'band',minutes:20,limitation:'none',batch:true,pregnancy:false,ed:false,medical:false,
+ venue:'home',equipment:'band',gymStrength:'none',gymCardio:[],minutes:20,limitation:'none',batch:true,pregnancy:false,ed:false,medical:false,
 };
 export function dayNumber(date) {
  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
@@ -167,15 +168,6 @@ export function budgetSwap(plan,p,config={}){
    }
  }
  return best;
-}
-export function exercise(p,e){
- if(p.age<20||p.age>65||p.pregnancy||p.medical||p.ed||e.bmi<18.5||p.limitation==='review') return Array(7).fill(null);
- const time=Math.min(p.minutes,p.level==='beginner'?20:p.level==='regular'?35:30);
- const gentle=p.limitation==='low';
- return ['walk','strength','rest','walk','strength','rest','walk'].map(type=>({
-  type,time:type==='rest'?0:time, gentle, sets:p.level==='beginner'||gentle?1:2,
-  reps:p.level==='beginner'||gentle?8:12, equipment:p.equipment
- }));
 }
 export function weightTrend(entries){
  const bins={};

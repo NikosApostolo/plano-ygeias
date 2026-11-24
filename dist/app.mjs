@@ -1,5 +1,6 @@
 import { foods } from './foods.mjs';
 import { recipes } from './recipes.mjs';
+import { cardioDetails, moves } from './workouts.mjs';
 import { prices } from './prices.mjs';
 import { demo, slots, localDate, dayNumber, validate, estimate, makePlan, basket, ingredients, nutrients,
  dayNutrition, optionsFor, budgetSwap, exercise, weightTrend, safeRecipe, recipesForSlot } from './engine.mjs';
@@ -161,15 +162,31 @@ function costPanel(d, showAmount=true){
 const todayIndex=()=>(new Date().getDay()+6)%7;
 const dateLabel=()=>new Intl.DateTimeFormat(locale(),{weekday:'long',day:'numeric',month:'long'}).format(new Date());
 function workoutContent(w,expanded=true){
- if(!w)return `<p class="muted">${tr('Για εξατομικευμένη άσκηση χρειάζεται επαγγελματική καθοδήγηση με τα στοιχεία που δήλωσες.','Your answers indicate that personalized exercise needs professional guidance.')}</p>`;
- if(w.type==='rest')return `<div class="exercise-box"><strong>${tr('Ημέρα ανάπαυσης','Rest day')}</strong><br><span class="small">${tr('Προαιρετικά, ήπια κίνηση εφόσον σου είναι άνετη.','Optional gentle movement if it feels comfortable.')}</span></div>`;
+ if(!w)return `<p class="muted">${tr('Με τα στοιχεία που δήλωσες, χρειάζεται επαγγελματική καθοδήγηση για προσωπικό πρόγραμμα άσκησης.','Your answers indicate that a personalized exercise schedule needs professional guidance.')}</p>`;
+ if(w.type==='rest')return `<div class="exercise-box"><strong>${tr('Ημέρα ανάπαυσης','Rest day')}</strong></div>`;
  const strength=w.type==='strength';
- const label=strength?tr('Ενδυνάμωση στο σπίτι','Strength at home'):w.gentle?tr('Ήπια κίνηση','Gentle movement'):tr('Περπάτημα','Walking');
- const moves=w.gentle?tr(['Καθιστές εκτάσεις γονάτου','Πιέσεις σε τοίχο, αν είναι άνετες','Καθιστές κινήσεις ώμων'],['Seated knee extensions','Wall presses if comfortable','Seated shoulder movements']):tr(
- ['Κάθισμα και σήκωμα από καρέκλα','Πιέσεις σε τοίχο',w.equipment==='band'?'Κωπηλατική με λάστιχο':w.equipment==='weights'?'Κωπηλατική με ελαφρύ βάρος':'Κινήσεις χεριών σε σχήμα W'],
- ['Chair sit-to-stand','Wall push-ups',w.equipment==='band'?'Resistance-band rows':w.equipment==='weights'?'Light dumbbell rows':'Standing W raises']);
- const time=strength?tr(`Έως ${w.time} λεπτά μαζί με διαλείμματα`,`Up to ${w.time} minutes including rests`):tr(`${w.time} λεπτά`,`${w.time} minutes`);
- return `<div class="exercise-box"><strong>${esc(label)}</strong><br><span class="small">${esc(time)} · ${strength?tr('Ελεγχόμενες κινήσεις','Controlled effort'):tr('Ρυθμός με άνετη ομιλία','Pace that allows conversation')}</span></div>${expanded?(strength?`<ol class="workout-list">${moves.map(x=>`<li>${esc(x)} · ${w.sets} × ${w.reps}</li>`).join('')}</ol><p class="small muted">${tr('Ξεκίνα με λιγότερες επαναλήψεις ή στήριξη σε σταθερή καρέκλα. Κάνε παύση αν νιώσεις πόνο.','Start with fewer reps or use a stable chair for support. Stop if you feel pain.')}</p>`:`<p class="small muted">${w.gentle?tr('Δοκίμασε σύντομα διαστήματα σε επίπεδο χώρο ή καθιστή κίνηση.','Try short bouts on level ground or seated movement.'):tr('Μπορείς να χωρίσεις τον χρόνο σε μικρότερα διαστήματα ή να ξεκινήσεις με πιο αργό ρυθμό.','Split the time into shorter bouts or begin at a slower pace.')}</p>`):''}`;
+ const cardio=cardioDetails[w.key];
+ const title=strength?tr('Ενδυνάμωση','Strength workout'):pair(cardio.title);
+ const estimate=w.calories?tr(`Εκτίμηση ${fmt(w.calories[0])}–${fmt(w.calories[1])} kcal`,`Estimated ${fmt(w.calories[0])}–${fmt(w.calories[1])} kcal`):
+   tr('Δεν υπάρχει εκτίμηση θερμίδων','Calorie estimate unavailable');
+ const overview=`<div class="exercise-box"><strong>${esc(title)}</strong>
+   <div class="workout-metrics small"><span>${w.time} ${tr('λεπτά','min')}</span><span>${esc(estimate)}</span></div></div>`;
+ if(!expanded)return overview;
+ if(strength){
+   const dose=tr(`${w.sets} σετ × ${w.reps} επαναλήψεις`,`${w.sets} ${w.sets===1?'set':'sets'} × ${w.reps} reps`);
+   return `${overview}<p class="small muted">${tr(`Μοίρασε ${w.prep} λεπτά σε ήπια προθέρμανση και χαλάρωμα. Κάνε περίπου 1 λεπτό διάλειμμα ανάμεσα στα σετ.`,`Split ${w.prep} minutes between an easy warm-up and cool-down. Rest about 1 minute between sets.`)}</p>
+     <ol class="workout-list">${w.moves.map(id=>{
+       const m=moves[id];
+       return `<li><strong>${esc(pair(m.title))}</strong><div class="small">${dose}</div><p>${esc(pair(m.guidance))}</p>
+         ${m.alternative?`<p class="small muted">${tr('Εναλλακτική','Alternative')} · ${esc(pair(moves[m.alternative].title))}</p>`:''}</li>`;
+     }).join('')}</ol>
+     <p class="small muted">${tr('Ξεκίνα με αντίσταση που σου επιτρέπει να κινείσαι ελεγχόμενα. Αν νιώσεις πόνο, σταμάτησε την άσκηση.','Start with resistance you can move with control. Stop the exercise if it causes pain.')}</p>`;
+ }
+ const intensity=w.mode===0?tr('Ήπια ένταση','Easy effort'):w.key==='elliptical'||w.mode===2?tr('Μέτρια ένταση','Moderate effort'):tr('Ήπια έως μέτρια ένταση','Easy to moderate effort');
+ const reference=w.pace?tr(`Ενδεικτική ταχύτητα ${w.pace.replaceAll('.',',')} km/h, εφόσον είναι άνετη.`,`Guide pace ${w.pace} km/h if comfortable.`):
+   w.watts?tr(`Ενδεικτικά ${w.watts} W, αν τα δείχνει το ποδήλατο και ο ρυθμός είναι άνετος.`,`Guide effort ${w.watts} W if the bike shows watts and the pace feels comfortable.`):'';
+ return `${overview}<p><strong>${intensity}</strong> · ${esc(pair(cardio.guidance))} ${esc(reference)}</p>
+   ${w.alternative?`<p class="small muted">${tr('Εναλλακτική','Alternative')} · ${esc(pair(cardioDetails[w.alternative].title))}</p>`:''}`;
 }
 function dashboard(d){
  const {e,plan,workouts}=d;
@@ -236,7 +253,16 @@ function profilePage(d){
  <p class="small muted field-note">${tr('Έλεγξε τις ετικέτες για ίχνη και επιμόλυνση. Τα στοιχεία συνταγών αφορούν τα καταγεγραμμένα συστατικά.','Check package labels for traces and cross-contact. Recipe filters use listed ingredients.')}</p></div></section>
  <section class="card">${head(tr('Κίνηση & εξοπλισμός','Movement & equipment'))}<div class="fields">
  ${field(tr('Εμπειρία','Experience'),sel('level',p.level,[['beginner',tr('Αρχάριος','Beginner')],['some',tr('Κάποια εμπειρία','Some experience')],['regular',tr('Ασκούμαι τακτικά','Regularly active')]]))}
- ${field(tr('Εξοπλισμός','Equipment'),sel('equipment',p.equipment,[['none',tr('Χωρίς εξοπλισμό','No equipment')],['band',tr('Λάστιχο αντίστασης','Resistance band')],['weights',tr('Ελαφριά βάρη','Light weights')]]))}
+ ${field(tr('Πού γυμνάζεσαι;','Where do you train?'),sel('venue',p.venue??'home',[['home',tr('Σπίτι','Home')],['gym',tr('Γυμναστήριο','Gym')]]))}
+ <div data-venue="home">${field(tr('Εξοπλισμός στο σπίτι','Home equipment'),sel('equipment',p.equipment,[['none',tr('Χωρίς εξοπλισμό','No equipment')],['band',tr('Λάστιχα αντίστασης','Resistance bands')],['weights',tr('Αλτήρες','Dumbbells')]]))}</div>
+ <div data-venue="gym">${field(tr('Εξοπλισμός ενδυνάμωσης','Strength equipment'),sel('gymStrength',p.gymStrength??'none',[['none',tr('Χωρίς εξοπλισμό','No equipment')],['machines',tr('Μηχανήματα και τροχαλίες','Machines and cables')],['weights',tr('Αλτήρες','Dumbbells')]]))}</div>
+ <fieldset class="field gym-cardio full" data-venue="gym">
+   <legend>${tr('Διαθέσιμα για αερόβια','Available cardio equipment')}</legend>
+   <div class="checks">${[
+     ['treadmill',tr('Διάδρομος','Treadmill')],['bike',tr('Στατικό ποδήλατο','Stationary bike')],['elliptical',tr('Ελλειπτικό','Elliptical')]
+   ].map(([id,label])=>check('gymCardio',label,p.gymCardio?.includes(id),id)).join('')}</div>
+   <small>${tr('Χωρίς επιλογή, το πρόγραμμα προτείνει περπάτημα.','Leave these unchecked for walking.')}</small>
+ </fieldset>
  ${field(tr('Λεπτά ανά προπόνηση','Minutes per session'),num('minutes',p.minutes,'min="5" max="120"'))}
  ${field(tr('Περιορισμός κίνησης','Movement limitation'),sel('limitation',p.limitation,limits()))}
  </div></section>
@@ -296,10 +322,11 @@ function rowMarkup(r){
  </article>`;
 }
 function activityPage(d){
- const sample={type:'strength',time:10,gentle:true,sets:1,reps:8,equipment:'none'};
- return `${title(tr('Πλάνο άσκησης','Activity schedule'),tr('Κίνηση με βάση τον διαθέσιμο χρόνο, την εμπειρία και τον εξοπλισμό σου.','Movement based on your time, experience, and equipment.'),link(tr('Ρυθμίσεις άσκησης','Edit activity settings'),'profile','','edit'))}
- ${textNotice(tr('Σταδιακός στόχος για υγιείς ενήλικες: 150 λεπτά μέτριας έντασης και τουλάχιστον 2 ημέρες μυϊκής ενδυνάμωσης την εβδομάδα. Ξεκίνα σε επίπεδο που σου είναι άνετο.','Long-term reference for healthy adults: 150 minutes of moderate activity and at least two days of muscle strengthening per week. Start at a comfortable level.'))}
- ${d.workouts.some(Boolean)?`<div class="page-grid">${d.workouts.map((w,i)=>`<section class="card">${head(dayNames()[i])}${workoutContent(w)}</section>`).join('')}</div>`:`<section class="card">${workoutContent(null)}<details><summary>${tr('Παράδειγμα για γενική ενημέρωση','General exercise example')}</summary>${workoutContent(sample)}</details></section>`}${printable(d)}`;
+ const venue=d.p.venue==='gym'?tr('Γυμναστήριο','Gym'):tr('Σπίτι','Home');
+ return `${title(tr('Πλάνο άσκησης','Activity schedule'),venue,link(tr('Ρυθμίσεις άσκησης','Edit activity settings'),'profile','','edit'))}
+ ${d.workouts.some(Boolean)?`<p class="muted small">${tr('Οι θερμίδες είναι εκτιμήσεις για όλη την προπόνηση, μαζί με τα διαλείμματα.','Calories are estimated for the full workout, including breaks.')}</p>
+ <div class="page-grid">${d.workouts.map((w,i)=>`<section class="card">${head(dayNames()[i])}${workoutContent(w)}</section>`).join('')}</div>`:
+ `<section class="card">${workoutContent(null)}</section>`}${printable(d)}`;
 }
 function progressPage(){
  const t=weightTrend(state.weights), sorted=Object.entries(state.weights).sort(([a],[b])=>b.localeCompare(a));
@@ -339,7 +366,7 @@ function render(focus=false){
  qs('#footer').textContent=tr('Οι καταχωρίσεις μένουν στη συσκευή σου.','Your entries stay on this device.');
  qs('#main').innerHTML=({dashboard,profile:profilePage,meals:mealPage,grocery:groceryPage,activity:activityPage,progress:progressPage,print:printPage})[current](d);
  document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
- if(current==='profile') updateGoalFields();
+ if(current==='profile'){updateGoalFields();updateVenueFields();}
  if(focus){window.scrollTo(0,0);qs('#main').focus({preventScroll:true});}
 }
 function updateGoalFields(){
@@ -349,6 +376,10 @@ function updateGoalFields(){
  for(const node of form.querySelectorAll('[data-goal]')) node.hidden=mode==='maintain'||(node.dataset.duration&&node.dataset.duration!==duration);
  const label=form.elements.goal.closest('label').querySelector('span');
  label.textContent=mode==='target'?tr('Βάρος-στόχος (kg)','Target weight (kg)'):tr('Κιλά προς απώλεια','Kilograms to lose');
+}
+function updateVenueFields(){
+ const form=qs('#profile-form');
+ for(const node of form.querySelectorAll('[data-venue]'))node.hidden=node.dataset.venue!==form.elements.venue.value;
 }
 const dialog=qs('#dialog');
 function openDialog(titleText,body){
@@ -421,10 +452,11 @@ function getProfile(form){
  const data=new FormData(form);
  const string=k=>String(data.get(k)??'').trim();
  const number=k=>string(k)?Number(string(k)):NaN;
- return {...demo,...Object.fromEntries(['goalMode','timeMode','date','coef','region','activity','diet','level','equipment','limitation'].map(k=>[k,string(k)])),
+ return {...demo,...Object.fromEntries(['goalMode','timeMode','date','coef','region','activity','diet','level','venue','equipment','gymStrength','limitation'].map(k=>[k,string(k)])),
  ...Object.fromEntries(['age','height','weight','goal','weeks','cook','minutes'].map(k=>[k,number(k)])),
  budget:string('budget')?number('budget'):null,
  ...Object.fromEntries(['pregnancy','ed','medical','otherAllergy','batch'].map(k=>[k,data.has(k)])),
+ gymCardio:data.getAll('gymCardio'),
  allergens:data.getAll('allergens')};
 }
 function applyPlan(plan,focusSelector){
@@ -509,6 +541,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
  const el=e.target;
  if(el.name==='goalMode'||el.name==='timeMode')updateGoalFields();
+ if(el.name==='venue')updateVenueFields();
  if(el.closest('#profile-form'))el.removeAttribute('aria-invalid');
  if(el.id==='store-select'){state.store=el.value;save();render();qs('#store-select').focus();}
  if(el.dataset.check){

@@ -210,3 +210,11 @@ dialog::backdrop{background:#1633279c}
  .print-preview section{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
  .print-preview ul{padding-inline-start:1.4rem}
 }
+
+.workout-metrics{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.workout-list li{padding:0 0 9px}
+.workout-list li p{margin:3px 0}
+.gym-cardio{border:1px solid var(--line);border-radius:10px;margin:0;padding:8px 10px 10px}
+.gym-cardio legend{padding:0 4px}
+.gym-cardio .checks{margin:0 0 4px}
+.gym-cardio small{margin-top:4px}

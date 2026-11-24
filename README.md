@@ -22,6 +22,7 @@ node --test
 | --- | --- |
 | `dist/index.html`, `dist/style.css`, `dist/app.mjs` | Bilingual browser interface |
 | `dist/engine.mjs` | Profile validation, eligibility, meal combinations, calorie and cost calculations |
+| `dist/workouts.mjs` | Gym and home training, session timing and exercise-energy estimates |
 | `dist/recipes.mjs` | Editable ingredient quantities and preparation instructions |
 | `dist/foods.mjs` | USDA FoodData Central SR Legacy records and estimated edible yields |
 | `dist/prices.mjs` | Source-linked retailer snapshot checked on 24 November 2026 |
@@ -49,7 +50,16 @@ Personalization is limited to ages 20–65. The screening rules also pause plans
 
 Recipe totals multiply each [USDA FoodData Central SR Legacy](https://fdc.nal.usda.gov/download-datasets/) nutrient value per 100 g by the edible grams and divide by 100. USDA total carbohydrate includes fibre. Ingredient links identify the underlying record. Meal plans respect selected ingredient exclusions, and the displayed nutrients do not certify micronutrient adequacy. See the [Greek National Nutrition Guide](https://www.fao.org/nutrition/education/food-dietary-guidelines/regions/countries/greece/en/) and the [FoodSafety.gov storage guidelines](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts).
 
-Exercise sessions vary by starting experience, available time, equipment and reported limitations. The longer-term reference is the [CDC adult activity guidance](https://www.cdc.gov/physical-activity-basics/guidelines/adults.html).
+Exercise sessions vary by starting experience, available time, location, equipment and reported limitations. The schedule uses three cardio days, two strength days when appropriate, and recovery days. Stored profiles from previous versions default to home training and retain their equipment choice. The longer-term reference is the [CDC adult activity guidance](https://www.cdc.gov/physical-activity-basics/guidelines/adults.html).
+
+#### Exercise calories
+
+Each value is an approximate **gross** session total, including the energy normally used during the same time at rest. For each segment, the calculation is `kcal = MET × reference oxygen uptake × body weight (kg) × duration (min) / 200`. This uses approximately 5 kcal per litre of oxygen. The reference oxygen uptake is 3.5 mL/kg/min for adults under 60 and 2.7 mL/kg/min for ages 60 and older. Segment totals are summed separately at the low and high intensities. The lower limit is rounded down and the upper limit up to the nearest 10 kcal, with at least a 10 kcal span. These bounds are reference scenarios and rounding, not statistical prediction intervals. Workout estimates do not adjust the food-energy target.
+
+- Walking and zero-incline treadmill estimates use the [Adult Compendium walking entries](https://pacompendium.com/walking/) (17151, 17152, 17170, 17190 and 17346, 17349, 17352, 17355). The [Older Adult Compendium](https://pacompendium.com/older-adult-compendium/) provides older-adult walking codes 1715160, 1715260, 1715360, 1717060, 1719060. The app leaves older-adult treadmill calories blank when it lacks a matching entry.
+- Stationary cycling uses the Adult Compendium bicycling codes 01210, 01214 and 01216 for roughly 25–60 W. Matching older-adult entries are 0101160 and 0101760. The Older Adult Compendium offers a light-elliptical reference (0204760), while the Adult Compendium entry corresponds to moderate effort (02048). The app leaves the older-adult very-light bike estimate blank, since the loaded table has no matching very-light entry. See the [Adult Compendium](https://pacompendium.com/adult-compendium/) and [conditioning codes](https://pacompendium.com/conditioning-exercise/).
+- For strength, each exercise includes 45 seconds per set, about 60 seconds between sets, and 30 seconds for transitions. Warm-up and cool-down use a combined 2 or 4 minutes depending on the time available. The calculation weights these periods and rounds the scheduled duration up to a whole minute, with the remaining fraction counted as recovery. Bodyweight and light-band work use calisthenics codes 02024 and 02022 as proxies. Machines and dumbbells use light resistance anchors 02056 and 02054. Warm-up uses an easy walking proxy (17150), and recovery uses quiet standing (07040). The older-adult calculation uses 0205360, 0202260 or 0205460 for resistance work, 1715160 for warm-up, and 0704060 for recovery. These categories approximate mixed movements and set effort. See the [conditioning codes](https://pacompendium.com/conditioning-exercise/) and [inactivity codes](https://pacompendium.com/inactivity/).
+- The [2024 Adult Compendium paper](https://doi.org/10.1016/j.jshs.2023.10.010) and [MET documentation](https://pacompendium.com/corrected-mets/) describe the reference units and their limitations.
 
 ### Grocery estimates
 

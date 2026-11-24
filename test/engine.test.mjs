@@ -178,3 +178,47 @@ test('Price age and promotion status have separate flags', () => {
  assert.equal(get({...dryLentils,promo:true,until:'2026-11-23'}).unconfirmedPromo,true);
  assert.equal(get({...dryLentils,promo:true,until:date}).unconfirmedPromo,false);
 });
+
+test('Workout schedules respect location, selected equipment and available minutes', () => {
+ const gym={...demo,venue:'gym',gymStrength:'machines',gymCardio:['treadmill','bike','elliptical']};
+ const days=exercise(gym,estimate(gym,date));
+ assert.deepEqual(days.filter(x=>x.type==='cardio').map(x=>x.key),['treadmill','bike','elliptical']);
+ assert.ok(days[1].moves.includes('legPress')&&days[1].moves.includes('cableRow'));
+ assert.ok(days[4].moves.includes('pulldown'));
+ const cases={none:'wRaise',band:'bandRow',weights:'dbRow'};
+ for(const [equipment,expected] of Object.entries(cases)){
+  const home={...gym,venue:'home',equipment};
+  const workouts=exercise(home,estimate(home,date));
+  assert.ok(workouts[1].moves.includes(expected));
+  assert.ok(workouts.filter(x=>x.type==='cardio').every(x=>x.key==='walk'));
+  const legacy={...home,venue:undefined};
+  assert.deepEqual(exercise(legacy,estimate(legacy,date)),workouts);
+ }
+ for(const level of ['beginner','some','regular'])for(let minutes=5;minutes<=40;minutes++){
+  const p={...gym,level,minutes};
+  const workout=exercise(p,estimate(p,date))[1];
+  assert.ok(workout.moves.length>0&&workout.time<=minutes);
+ }
+ const low={...gym,gymCardio:['elliptical'],limitation:'low'};
+ const adapted=exercise(low,estimate(low,date));
+ assert.ok(adapted.every(x=>x.type==='rest'||x.key==='walk'&&x.mode===0));
+});
+
+test('Workout calorie examples use the selected mode and account for strength breaks', () => {
+ const p={...demo,weight:80,venue:'gym',gymStrength:'machines',gymCardio:['bike']};
+ const [bike,strength]=exercise(p,estimate(p,date));
+ // 80 kg and 20 min at 3.5–4 MET give 98–112 kcal before rounding.
+ assert.deepEqual(bike.calories,[90,120]);
+ // Six minutes of sets, four minutes of warm-up/cool-down and six minutes of recovery at 1.3 MET.
+ const energy=[3,3.5].map(met=>80*0.0175*(6*met+4*2.3+6*1.3));
+ assert.ok(Math.abs(energy[0]-49)<1e-8&&Math.abs(energy[1]-53.2)<1e-8);
+ assert.equal(strength.time,16);
+ assert.deepEqual(strength.calories,[40,60]);
+ const older={...p,age:63,gymCardio:['treadmill']};
+ assert.equal(exercise(older,estimate(older,date))[0].calories,null);
+ const olderBike={...older,gymCardio:['bike']};
+ assert.deepEqual(exercise(olderBike,estimate(olderBike,date))[0].calories,[90,100]);
+ const missing={...p,weight:undefined};
+ assert.equal(exercise(missing,estimate(missing,date))[0].calories,null);
+ assert.equal(estimate({...p,venue:'home'},date).start,estimate(p,date).start);
+});
