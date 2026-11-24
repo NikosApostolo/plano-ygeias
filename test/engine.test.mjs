@@ -129,3 +129,35 @@ test('Weight history groups dates by local-calendar Monday', () => {
   {date:'2026-11-23',count:2,mean:86.5},{date:'2026-11-30',count:1,mean:85},
  ]);
 });
+
+test('A meal swap updates weekly grocery quantities and the selected day only', () => {
+ const p={...demo,allergens:['dairy']};
+ const plan=weekly(p);
+ const day=0, slot=0;
+ const alternative=optionsFor(plan,day,slot,p)[0];
+ assert.ok(alternative);
+ const next=plan.with(day,plan[day].with(slot,alternative));
+ for(let i=1;i<7;i++)assert.equal(next[i],plan[i]);
+ const independent=next[day].reduce((total,meal)=>{
+  const recipe=recipes.find(r=>r.id===meal.id);
+  return total+Object.entries(recipe.items).reduce((sum,[id,g])=>sum+Math.round(g*meal.scale)*foods[id].n[0]/100,0);
+ },0);
+ assert.ok(Math.abs(dayNutrition(next[day])[0]-independent)<1e-8);
+ const config={today:date};
+ const before=basket(plan,config), after=basket(next,config);
+ for(const id of new Set([...before.rows,...after.rows].map(r=>r.id))){
+  const edible=entry=>Math.round((recipes.find(r=>r.id===entry.id).items[id]??0)*entry.scale);
+  const expected=(before.rows.find(r=>r.id===id)?.g??0)-edible(plan[day][slot])+edible(alternative);
+  assert.equal(after.rows.find(r=>r.id===id)?.g??0,expected);
+ }
+});
+
+test('Price age and promotion status have separate flags', () => {
+ const ref={book:oneIngredient('lentils',200),today:date};
+ const get=entry=>basket(fixturePlan,{...ref,overrides:{lentils:entry}}).rows[0];
+ assert.equal(get({...dryLentils,date:'2026-11-09'}).oldPrice,true);
+ assert.equal(get({...dryLentils,date:'2026-11-10'}).oldPrice,false);
+ assert.equal(get({...dryLentils,promo:true}).unconfirmedPromo,true);
+ assert.equal(get({...dryLentils,promo:true,until:'2026-11-23'}).unconfirmedPromo,true);
+ assert.equal(get({...dryLentils,promo:true,until:date}).unconfirmedPromo,false);
+});

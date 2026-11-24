@@ -118,11 +118,12 @@ export function basket(plan, {book=recipes, pantry={}, overrides={}, region='', 
    const required=purchaseGrams(id,g,entry);
    const available=Math.max(0, Number(pantry[id])||0);
    const need=Math.max(0,required-available);
-   const expiry=entry?.promo&&(!entry.until||dayNumber(entry.until)<dayNumber(today));
-   const stale=!!entry&&(dayNumber(today)-dayNumber(entry.date)>14||expiry);
+   const oldPrice=!!entry&&dayNumber(today)-dayNumber(entry.date)>14;
+   const unconfirmedPromo=!!entry?.promo&&!(dayNumber(entry.until)>=dayNumber(today));
+   const stale=oldPrice||unconfirmedPromo;
    const cost=entry?required/entry.pack*entry.price:null;
    const buy=entry?purchase(need,entry):{count:null,cash:need===0?0:null,purchased:0};
-   all[id]={id,g,required,available,need,entry,stale,cost,...buy,left:Math.max(0,available+buy.purchased-required)};
+   all[id]={id,g,required,available,need,entry,stale,oldPrice,unconfirmedPromo,cost,...buy,left:Math.max(0,available+buy.purchased-required)};
  }
  const rows=Object.values(all);
  const needed=rows.filter(r=>r.need>0);
@@ -148,16 +149,18 @@ export function budgetSwap(plan,p,config={}){
  const old=basket(plan,config);
  if(p.budget===null||old.total<=p.budget) return null;
  const book=config.book??recipes;
+ const unknownSignature=x=>JSON.stringify(x.rows.filter(r=>r.need>0&&r.cash===null)
+   .map(r=>[r.id,r.need]).sort(([a],[b])=>a.localeCompare(b)));
+ const unknown=unknownSignature(old);
  let best=null;
  for(let day=0;day<plan.length;day++) for(let slot=0;slot<slots.length;slot++){
    for(const alternative of optionsFor(plan,day,slot,p,book)){
      const next=plan.with(day,plan[day].with(slot,alternative));
      const after=basket(next,config);
+     if(config.store&&!after.stores.includes(config.store))continue;
      const delta=Math.round((after.total-old.total)*100)/100;
      // Compare the same unpriced requirements, so missing prices never count as savings.
-     const unknownSignature=x=>JSON.stringify(x.rows.filter(r=>r.need>0&&r.cash===null)
-       .map(r=>[r.id,r.need]).sort(([a],[b])=>a.localeCompare(b)));
-     if(unknownSignature(old)!==unknownSignature(after)) continue;
+     if(unknown!==unknownSignature(after)) continue;
      if(delta<0&&(!best||delta<best.delta)) best={day,slot,alternative,delta,next,diff:nutrients(alternative,book).map((v,i)=>v-nutrients(plan[day][slot],book)[i]),partial:!old.complete};
    }
  }
