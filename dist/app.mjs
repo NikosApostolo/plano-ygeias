@@ -1,4 +1,4 @@
-import { foods, nutritionSource, ingredientYieldSource } from './foods.mjs';
+import { foods } from './foods.mjs';
 import { recipes } from './recipes.mjs';
 import { prices } from './prices.mjs';
 import { demo, slots, localDate, dayNumber, validate, estimate, makePlan, basket, ingredients, nutrients,
@@ -34,7 +34,6 @@ const iconPaths={
  lock:'<rect x="6" y="10" width="12" height="10" rx="2"/><path d="M9 10V7a3 3 0 1 1 6 0v3m-3 4v2"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',
  fire:'<path d="M12 22c-4 0-7-3-7-7 0-3 2-5 4-7-1 4 2 4 2 4 3-2 3-6 1-10 5 3 7 8 7 13 0 4-3 7-7 7z"/>',
- target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
  walk:'<circle cx="14" cy="4" r="2"/><path d="m7 21 4-6m3 6-1-5-3-3 3-5 3 4h4M5 12l3-4h5"/>',
  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2"/>',
  moon:'<path d="M20 15A8 8 0 0 1 9 4a8 8 0 1 0 11 11z"/>',
@@ -46,10 +45,9 @@ const iconPaths={
 };
 const icon=(id)=>`<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${iconPaths[id]??iconPaths.info}</svg>`;
 const pageMenu=()=>[
- ['dashboard',tr('Επισκόπηση','Overview'),'home'],['meals',tr('Διατροφή','Meal plan'),'fork'],
- ['grocery',tr('Λίστα αγορών','Groceries'),'bag'],['activity',tr('Άσκηση','Activity'),'walk'],
- ['progress',tr('Πρόοδος','Progress'),'trend'],['profile',tr('Προφίλ & στόχος','Profile & goal'),'user'],
- ['methods',tr('Πώς υπολογίζουμε','How it works'),'info']
+ ['dashboard',tr('Αρχική','Overview'),'home'],['meals',tr('Γεύματα','Meals'),'fork'],
+ ['grocery',tr('Αγορές','Groceries'),'bag'],['activity',tr('Άσκηση','Activity'),'walk'],
+ ['progress',tr('Πρόοδος','Progress'),'trend'],['profile',tr('Προφίλ','Profile'),'user']
 ];
 const page=()=>pageMenu().some(([id])=>location.hash==='#'+id)?location.hash.slice(1):'dashboard';
 const profile=()=>state.profile??demo;
@@ -68,8 +66,8 @@ const save=()=>{try{localStorage.setItem(key,JSON.stringify(state));}catch{banne
 let toastTimer;
 function toast(message){clearTimeout(toastTimer);qs('#toast').textContent=message;toastTimer=setTimeout(()=>{qs('#toast').textContent='';},3600);}
 const go=id=>page()===id?render(true):location.hash=id;
-const btn=(text,action,identity='',cls='',symbol='')=>`<button class="button ${cls}" type="button" data-action="${action}" ${identity}>${symbol?icon(symbol):''}${esc(text)}</button>`;
-const link=(text,href,cls='',symbol='')=>`<a class="button ${cls}" href="#${href}">${symbol?icon(symbol):''}${esc(text)}</a>`;
+const btn=(text,action,identity='',cls='',symbol='')=>`<button class="button ${cls}" type="button" data-action="${action}" ${identity}>${symbol?icon(symbol):''}<span>${esc(text)}</span></button>`;
+const link=(text,href,cls='',symbol='')=>`<a class="button ${cls}" href="#${href}">${symbol?icon(symbol):''}<span>${esc(text)}</span></a>`;
 const source=(url,label)=>`<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
 const note=(txt,warn=false)=>`<div class="notice${warn?' warn':''}">${txt}</div>`;
 const textNotice=(txt,warn=false)=>note(esc(txt),warn);
@@ -77,7 +75,11 @@ const title=(name,sub='',actions='',eyebrow='')=>`<div class="intro"><div>${eyeb
 const head=(name,sub='',actions='')=>`<div class="section-head"><div><h2>${esc(name)}</h2>${sub?`<p class="muted small">${esc(sub)}</p>`:''}</div>${actions}</div>`;
 const stat=(label,value,sub,symbol)=>`<div class="stat"><div class="stat-icon">${icon(symbol)}</div><div><span class="label">${esc(label)}</span><strong>${esc(value)}</strong><p>${esc(sub)}</p></div></div>`;
 const priceTag=(b)=>b.needed===0?eur(0):b.cashKnown===0?'—':eur(b.total);
-const priceHint=(b)=>b.complete?tr('Εκτιμώμενο σύνολο','Estimated total'):tr(`Μερικό σύνολο · ${b.cashKnown}/${b.needed} είδη`,`Partial total · ${b.cashKnown}/${b.needed} items`);
+const priceHint=b=>{
+ const missing=b.needed-b.cashKnown;
+ if(missing===0)return tr('Εκτίμηση','Estimate');
+ return missing===1?tr('Λείπει 1 τιμή','1 price missing'):tr(`Λείπουν ${missing} τιμές`,`${missing} prices missing`);
+};
 const nSummary=n=>`${fmt(n[0])} kcal · ${fmt(n[1],1)} g ${tr('πρωτεΐνης','protein')} · ${fmt(n[4],1)} g ${tr('ινών','fibre')}`;
 
 const reasons={
@@ -86,43 +88,48 @@ const reasons={
  ed:['Για ιστορικό διατροφικής διαταραχής προτίμησε υποστήριξη από κατάλληλο επαγγελματία.','For an eating-disorder history, seek support from a qualified professional.'],
  medical:['Η κατάσταση ή η αγωγή που δήλωσες χρειάζεται αξιολόγηση από επαγγελματία υγείας.','The condition or medication you reported needs review by a health professional.'],
  target:['Το βάρος-στόχος πέφτει κάτω από το όριο αναφοράς για χαμηλό ΔΜΣ ενηλίκων.','Your target is below the adult underweight BMI screening threshold.'],
- bmi:['Οι αυτόματοι στόχοι απώλειας ενεργοποιούνται από ΔΜΣ 25 και άνω. Όταν είναι κατάλληλο, μπορείς να επιλέξεις συντήρηση.','Automated weight-loss goals are available from BMI 25. A maintenance goal may be an option.'],
+ bmi:['Με τα στοιχεία που έδωσες, το πλάνο απώλειας βάρους δεν είναι διαθέσιμο.','A weight-loss plan is unavailable for the details you entered.'],
  allergy:['Η βιβλιοθήκη δεν μπορεί να ελέγξει την αλλεργία ή τη διατροφική ανάγκη που δήλωσες.','The recipe library cannot check the allergy or dietary requirement you reported.'],
- coefficient:['Χρειάζεται συντελεστής για την εκτίμηση θερμίδων. Μπορείς να περιηγηθείς στη βιβλιοθήκη χωρίς αυτόν.','A coefficient is needed for calorie estimates. You can browse the library without it.'],
+ coefficient:['Συμπλήρωσε το πεδίο φύλου για εκτίμηση θερμίδων ή δες τις συνταγές.','To get a calorie estimate, complete the sex field. You can still browse recipes.'],
  intake:['Η εκτίμηση πέφτει σε επίπεδο που απαιτεί επαγγελματική επίβλεψη.','The estimate falls into a range that requires specialist supervision.'],
 };
 function eligibility(d){
  const {e,p,plan}=d;
  if(e.reasons.length){
    const messages=e.reasons.map(code=>`<li>${esc(pair(reasons[code]))}</li>`).join('');
-   return note(`<strong>${tr('Εξατομικευμένο πλάνο σε παύση','Personalized plan paused')}</strong><ul>${messages}</ul><div class="actions">${link(tr('Επεξεργασία προφίλ','Edit profile'),'profile')}${link(tr('Υπολογισμοί & πηγές','Methods & resources'),'methods')}${p.goalMode!=='maintain'&&e.reasons.every(x=>['target','bmi','intake'].includes(x))&&e.bmi>=18.5?btn(tr('Επιλογή συντήρησης','Choose maintenance'),'maintain'):''}</div>`,true);
+   return note(`<strong>${tr('Πλάνο μη διαθέσιμο','Personalized plan unavailable')}</strong><ul>${messages}</ul><div class="actions">${link(tr('Επεξεργασία προφίλ','Edit profile'),'profile')}${p.goalMode!=='maintain'&&e.reasons.every(x=>['target','bmi','intake'].includes(x))&&e.bmi>=18.5?btn(tr('Επιλογή συντήρησης','Choose maintenance'),'maintain'):''}</div>`,true);
  }
- if(e.borderline)return note(`<strong>${tr('Ο ζητούμενος ρυθμός είναι πολύ γρήγορος για αυτό το εργαλείο.','The requested pace is too fast for this tool.')}</strong><p>${tr(`Δοκίμασε τουλάχιστον ${e.minimumWeeks} εβδομάδες για να πέσεις κάτω από το όριο 0,9 kg ανά εβδομάδα. Η ημερομηνία επίτευξης παραμένει αβέβαιη.`,`Try at least ${e.minimumWeeks} weeks to meet the 0.9 kg/week limit. The actual completion date remains uncertain.`)}</p><div class="actions">${btn(tr('Χρήση μεγαλύτερης διάρκειας','Use a longer timeline'),'extend',`data-weeks="${e.minimumWeeks}"`)}${btn(tr('Επιλογή συντήρησης','Choose maintenance'),'maintain')}</div>`,true);
- if(!plan)return textNotice(tr('Οι επιλογές μαγειρέματος και διατροφής δεν αφήνουν πλήρες εβδομαδιαίο πλάνο στο διαθέσιμο μενού. Μπορείς να αλλάξεις τον χρόνο προετοιμασίας ή να περιηγηθείς στις διαθέσιμες συνταγές.','The cooking and food preferences leave no complete week in this recipe library. You can edit active cooking time or browse the available recipes.'),true);
+ if(e.borderline)return note(`<strong>${tr('Ο στόχος χρειάζεται περισσότερο χρόνο.','Your goal needs more time.')}</strong><p>${tr(`Δοκίμασε τουλάχιστον ${e.minimumWeeks} εβδομάδες.`,`Try at least ${e.minimumWeeks} weeks.`)}</p><div class="actions">${btn(tr('Δοκίμασε μεγαλύτερη διάρκεια','Use a longer timeline'),'extend',`data-weeks="${e.minimumWeeks}"`)}${btn(tr('Επιλογή συντήρησης','Choose maintenance'),'maintain')}</div>`,true);
+ if(!plan)return textNotice(tr('Δεν βρέθηκε πλήρες μενού. Δοκίμασε περισσότερο χρόνο μαγειρέματος ή δες τις διαθέσιμες συνταγές.','A full menu is unavailable. Allow more cooking time or browse the available recipes.'),true);
  return '';
 }
 const chooser=()=>`<div class="day-picker" role="group" aria-label="${tr('Ημέρα πλάνου','Plan day')}">${days().map((d,i)=>`<button type="button" data-action="day" data-day="${i}" aria-pressed="${i===day}" aria-label="${dayNames()[i]}">${d}</button>`).join('')}</div>`;
 function mealList(d,swaps=false){
  if(!d.plan)return `<p class="muted">${tr('Τα γεύματα εμφανίζονται εδώ όταν υπάρχει διαθέσιμο πλάνο.','Meals appear here when a personalized plan is available.')}</p>${link(tr('Βιβλιοθήκη συνταγών','Recipe library'),'meals')}`;
- const selected=d.plan[day], n=dayNutrition(selected,d.book);
- return `${chooser()}<div class="small muted">${n.map((v,i)=>`${nutrientsName()[i]} ${fmt(v,i?1:0)} ${i?'g':'kcal'}`).join(' · ')}</div>${selected.map((m,i)=>{
+ const selected=d.plan[day];
+ const totals=swaps?dayNutrition(selected,d.book):null;
+ return `${chooser()}${totals?`<div class="checks meal-totals" aria-label="${tr('Σύνολο ημέρας','Daily totals')}">${totals.map((v,i)=>`<span class="pill">${nutrientsName()[i]} ${fmt(v,i?1:0)} ${i?'g':'kcal'}</span>`).join('')}</div>`:''}${selected.map((m,i)=>{
   const r=d.book.find(x=>x.id===m.id);
   const leftover=day>0&&d.plan[day-1][i].id===m.id&&d.p.batch&&[1,2].includes(i);
-  return `<article class="meal-row"><div class="meal-icon">${icon(['sun','fork','moon','leaf'][i])}</div><div><span class="meal-caption">${names()[i]}${leftover?tr(' · από προετοιμασία',' · batch-prep option'):''}</span><h3>${esc(pair(r.title))}</h3><p class="muted small">${r.time} ${tr('λεπτά','min')}${r.items.chickpeas?tr(' + μούλιασμα',' + soaking'):''}</p></div><div class="meal-meta"><small>${fmt(nutrients(m,d.book)[0])} kcal</small>${btn(tr('Συνταγή','Recipe'),'recipe',`data-slot="${i}"`,'compact')}${swaps?btn(tr('Αλλαγή','Swap'),'swap',`data-slot="${i}"`,'compact'):''}</div></article>`;
+  return `<article class="meal-row"><div class="meal-icon">${icon(['sun','fork','moon','leaf'][i])}</div><div><span class="meal-caption">${names()[i]}${leftover?tr(' · από προετοιμασία',' · batch-prep option'):''}</span><h3>${esc(pair(r.title))}</h3><p class="muted small">${r.time} ${tr('λεπτά','min')}${r.items.chickpeas?tr(' + μούλιασμα',' + soaking'):''}</p></div><div class="meal-meta">${swaps?`<small>${fmt(nutrients(m,d.book)[0])} kcal</small>`:''}${btn(tr('Συνταγή','Recipe'),'recipe',`data-slot="${i}"`,'compact')}${swaps?btn(tr('Αλλαγή','Swap'),'swap',`data-slot="${i}"`,'compact'):''}</div></article>`;
  }).join('')}`;
 }
-function costPanel(d){
- const b=d.b,p=d.p;
+function costPanel(d, showAmount=true){
+ const {b,p,plan}=d;
+ if(!plan)return `<p class="muted">${tr('Το κόστος εμφανίζεται όταν υπάρχει μενού.','Costs appear when a menu is available.')}</p>`;
  const budget=p.budget;
- if(!d.plan)return `<p class="muted">${tr('Η λίστα υπολογίζεται από τα γεύματα της εβδομάδας.','The list is calculated from the week’s meals.')}</p>`;
  const knownOver=budget!==null&&b.total>budget;
  const definitive=b.complete&&b.stale===0;
- const bar=budget!==null?(budget===0?(b.total>0?100:0):Math.min(100,b.total/budget*100)):0;
- return `<div class="cost-number">${priceTag(b)} ${budget!==null?`<span class="muted small">/ ${eur(budget)}</span>`:''}</div>
+ const bar=budget>0?Math.min(100,b.total/budget*100):b.total>0?100:0;
+ return `${showAmount?`<div class="cost-number">${priceTag(b)} ${budget!==null?`<span class="muted small">/ ${eur(budget)}</span>`:''}</div>`:
+ budget!==null?`<p class="small muted">${tr('Προϋπολογισμός','Budget')} ${eur(budget)}</p>`:''}
  ${budget!==null?`<div class="cost-progress${knownOver?' over':''}" aria-hidden="true"><span style="width:${bar}%"></span></div>`:''}
- <p class="small muted">${priceHint(b)}${b.stale?tr(` · ${b.stale} παλιές ή μη επιβεβαιωμένες τιμές`,` · ${b.stale} stale or unconfirmed prices`):''}</p>
- ${budget!==null?`<p class="small">${knownOver?tr(`Πάνω από τον προϋπολογισμό κατά ${eur(b.total-budget)} με τις διαθέσιμες τιμές.`,`Over budget by ${eur(b.total-budget)} at the listed prices.`):definitive?tr(`Περιθώριο ${eur(budget-b.total)}.`,`${eur(budget-b.total)} below budget.`):tr('Το τελικό ποσό μπορεί να διαφέρει.','The final spend may vary.')}</p>`:''}`;
+ ${showAmount?`<p class="small muted">${b.complete?priceHint(b):tr('Μερικό σύνολο','Partial total')+' · '+priceHint(b)}</p>`:''}
+ ${b.stale?`<p class="small muted">${tr('Κάποιες τιμές θέλουν έλεγχο.','Some prices need checking.')}</p>`:''}
+ ${budget!==null&&knownOver?`<p class="small">${tr(`Πάνω από το όριο κατά ${eur(b.total-budget)} με τις διαθέσιμες τιμές.`,`Over budget by ${eur(b.total-budget)} at the listed prices.`)}</p>`:
+ budget!==null&&definitive?`<p class="small">${tr(`Απομένουν ${eur(budget-b.total)}.`,`${eur(budget-b.total)} left in the budget.`)}</p>`:''}`;
 }
+const todayIndex=()=>(new Date().getDay()+6)%7;
 const dateLabel=()=>new Intl.DateTimeFormat(locale(),{weekday:'long',day:'numeric',month:'long'}).format(new Date());
 function workoutContent(w,expanded=true){
  if(!w)return `<p class="muted">${tr('Για εξατομικευμένη άσκηση χρειάζεται επαγγελματική καθοδήγηση με τα στοιχεία που δήλωσες.','Your answers indicate that personalized exercise needs professional guidance.')}</p>`;
@@ -136,20 +143,25 @@ function workoutContent(w,expanded=true){
  return `<div class="exercise-box"><strong>${esc(label)}</strong><br><span class="small">${esc(time)} · ${strength?tr('Ελεγχόμενες κινήσεις','Controlled effort'):tr('Ρυθμός με άνετη ομιλία','Pace that allows conversation')}</span></div>${expanded?(strength?`<ol class="workout-list">${moves.map(x=>`<li>${esc(x)} · ${w.sets} × ${w.reps}</li>`).join('')}</ol><p class="small muted">${tr('Ξεκίνα με λιγότερες επαναλήψεις ή στήριξη σε σταθερή καρέκλα. Κάνε παύση αν νιώσεις πόνο.','Start with fewer reps or use a stable chair for support. Stop if you feel pain.')}</p>`:`<p class="small muted">${w.gentle?tr('Δοκίμασε σύντομα διαστήματα σε επίπεδο χώρο ή καθιστή κίνηση.','Try short bouts on level ground or seated movement.'):tr('Μπορείς να χωρίσεις τον χρόνο σε μικρότερα διαστήματα ή να ξεκινήσεις με πιο αργό ρυθμό.','Split the time into shorter bouts or begin at a slower pace.')}</p>`):''}`;
 }
 function dashboard(d){
- const {p,e,plan,b,workouts}=d;
- return `${title(tr('Το πλάνο σου','Your plan'),tr('Διατροφή, κίνηση και αγορές για την εβδομάδα.','Meals, movement, and groceries for your week.'),link(tr('Επεξεργασία στόχου','Edit goal'),'profile','','edit')+(plan?btn(tr('Εκτύπωση','Print'),'print','','','print'):''),dateLabel())}
- <section class="hero"><div class="hero-text"><span class="pill">${icon(state.profile&&!state.isDemo?'leaf':'info')} ${state.profile&&!state.isDemo?tr('Το προφίλ σου','Your profile'):tr('Δοκιμαστικό προφίλ','Demo profile')}</span><h2>${tr('Η εβδομάδα σου, με σχέδιο.','A plan for your week.')}</h2><p>${tr('Μεσογειακά γεύματα, άσκηση στον ρυθμό σου και εκτίμηση για το καλάθι σου.','Mediterranean meals, workouts at your pace, and a grocery budget you can see.')}</p>${state.profile?link(tr('Δες το πλάνο γευμάτων','View meal plan'),'meals','accent','fork'):btn(tr('Δημιούργησε το πλάνο σου','Create your plan'),'new-profile','','accent','user')}</div></section>
+ const {e,plan,workouts}=d;
+ const demoView=!state.profile||state.isDemo;
+ const selectedToday=day===todayIndex();
+ const edit=link(demoView?tr('Φτιάξε το πλάνο σου','Create your plan'):tr('Στόχος','Edit goal'),'profile','primary','edit');
+ const print=plan?btn(tr('Εκτύπωση','Print'),'print','','','print'):'';
+ return `${title(tr('Το πλάνο σου','Your plan'),'',edit+print,dateLabel())}
+ ${demoView?`<p class="demo-label"><span class="pill">${tr('Δοκιμαστικό πλάνο','Demo plan')}</span></p>`:''}
  ${eligibility(d)}
- <section class="metrics" aria-label="${tr('Σύνοψη','Summary')}">
- ${stat(tr('Θερμίδες έναρξης','Starting intake'),e.start===null||e.borderline?'—':`${fmt(e.start)} kcal`,e.maintenance===null?tr('Απαιτείται εκτίμηση','Estimate unavailable'):tr(`Συντήρηση ~${fmt(e.maintenance)} kcal`,`Maintenance ~${fmt(e.maintenance)} kcal`),'fire')}
- ${stat(tr('Ζητούμενος ρυθμός','Requested pace'),e.mode==='maintain'?tr('Συντήρηση','Maintenance'):e.pace===null?'—':`${fmt(e.pace,2)} kg`,e.mode==='maintain'?tr('Σταθερό βάρος','Stable weight'):tr('ανά εβδομάδα · στόχος','per week · goal'),'target')}
- ${stat(tr('Κίνηση εβδομάδας','Weekly movement'),workouts.some(Boolean)?`${workouts.filter(w=>w&&w.type!=='rest').length} ${tr('ημέρες','days')}`:'—',tr('Περπάτημα & ενδυνάμωση','Walking and strength'),'walk')}
- ${stat(tr('Εκτίμηση ταμείου','Checkout estimate'),plan?priceTag(b):'—',plan?priceHint(b):tr('Με εβδομαδιαίο πλάνο','With a weekly plan'),'bag')}
- </section>
- ${state.profile&&e.mode==='loss'&&e.pace!==null?`<p class="small muted">${esc(tr(`Βάρος-στόχος ${fmt(e.target,1)} kg · ${fmt(e.weeks,1)} εβδομάδες · Η ημερομηνία επίτευξης δεν εκτιμάται.`,`Goal weight ${fmt(e.target,1)} kg · ${fmt(e.weeks,1)} weeks · Completion date unavailable.`))}</p>`:''}
- <div class="dashboard-grid"><section class="card">${head(tr('Γεύματα ημέρας','Daily meals'),dayNames()[day],link(tr('Μενού','Menu'),'meals','compact'))}${mealList(d)}</section>
- <div class="stack"><section class="card">${head(tr('Η κίνηση της ημέρας','Today’s movement'),dayNames()[day],link(tr('Πρόγραμμα','Schedule'),'activity','compact'))}${workoutContent(workouts[day],false)}</section>
- <section class="card">${head(tr('Προϋπολογισμός αγορών','Grocery budget'),p.region||tr('Ελλάδα','Greece'),link(tr('Λίστα','List'),'grocery','compact'))}${costPanel(d)}</section></div></div>
+ <div class="dashboard-grid">
+   <section class="card">${head(selectedToday?tr('Σημερινά γεύματα','Today’s meals'):tr('Γεύματα ημέρας','Meals for the day'),dayNames()[day],link(tr('Εβδομάδα','Full week'),'meals','compact'))}${mealList(d)}</section>
+   <div class="stack">
+     <section class="card">${head(selectedToday?tr('Σημερινή άσκηση','Today’s activity'):tr('Άσκηση ημέρας','Activity for the day'),dayNames()[day],link(tr('Πρόγραμμα','Schedule'),'activity','compact'))}${workoutContent(workouts[day],false)}</section>
+     <section class="card">${head(tr('Αγορές εβδομάδας','Weekly groceries'),'',link(tr('Λίστα','List'),'grocery','compact'))}${costPanel(d)}</section>
+   </div>
+ </div>
+ ${e.start!==null&&!e.borderline?`<section class="calorie-target">
+   <div class="stat-icon">${icon('fire')}</div>
+   <div><h2>${tr('Ημερήσιος στόχος θερμίδων','Daily calorie target')}</h2><p>${fmt(e.start)} kcal <span>· ${tr('Εκτίμηση','Estimate')}</span></p></div>
+ </section>`:''}
  ${printable(d)}`;
 }
 const field=(label,control,help='')=>`<label class="field"><span>${esc(label)}</span>${control}${help?`<small>${esc(help)}</small>`:''}</label>`;
@@ -161,20 +173,21 @@ const allergens=()=>[
  ['dairy',tr('Γάλα','Milk')],['egg',tr('Αυγό','Egg')],['gluten',tr('Σιτηρά με γλουτένη','Gluten cereals')],
  ['nuts',tr('Ξηροί καρποί','Tree nuts')],['fish',tr('Ψάρι','Fish')],['sesame',tr('Σουσάμι','Sesame')],['legumes',tr('Όσπρια','Legumes')]
 ];
-const limits=()=>[['none',tr('Καμία','None')],['low',tr('Προτιμώ ήπια κίνηση','Prefer low impact')],['review',tr('Χρειάζομαι προσαρμογή για πόνο ή περιορισμό','Pain or a limitation that needs adaptation')]];
-function profilePage(){
+const limits=()=>[['none',tr('Καμία','None')],['low',tr('Προτιμώ ήπια κίνηση','Prefer low impact')],['review',tr('Πόνος ή περιορισμός','Pain or limited movement')]];
+function profilePage(d){
  const p=state.profile??{...demo,age:'',height:'',weight:'',goal:'',coef:'',region:'',budget:null,activity:'seated',equipment:'none'};
  return `${title(tr('Προφίλ & στόχος','Profile & goal'),tr('Όσα χρειάζονται για να προσαρμοστεί το πλάνο σου.','Set your preferences and build your week.'),btn(tr('Φόρτωση δοκιμής','Load demo'),'demo'))}
  ${banner?textNotice(banner,true):''}
+ ${state.profile&&!state.isDemo&&d.e.mode==='loss'&&d.e.pace!==null?`<p class="muted">${tr(`Στόχος ${fmt(d.e.target,1)} kg σε ${fmt(d.e.weeks,1)} εβδομάδες`,`Goal ${fmt(d.e.target,1)} kg in ${fmt(d.e.weeks,1)} weeks`)} · ${fmt(d.e.pace,2)} kg/${tr('εβδομάδα','week')}</p>`:''}
  <form id="profile-form" novalidate><div class="page-grid">
  <section class="card">${head(tr('Τα στοιχεία σου','Your details'))}<div class="fields">
  ${field(tr('Ηλικία (έτη)','Age (years)'),num('age',p.age,'min="1" max="120"'))}
  ${field(tr('Ύψος (cm)','Height (cm)'),num('height',p.height,'step="any"'))}
  ${field(tr('Τρέχον βάρος (kg)','Current weight (kg)'),num('weight',p.weight,'step="any"'))}
- ${field(tr('Συντελεστής εξίσωσης','Equation coefficient'),sel('coef',p.coef,[['',tr('Παράλειψη','Skip')],['female',tr('Γυναικείος','Female')],['male',tr('Ανδρικός','Male')]]),tr('Η εξίσωση Mifflin–St Jeor χρησιμοποιεί διαφορετική σταθερά. Μπορείς να παραλείψεις αυτό το πεδίο και να δεις γενικές συνταγές.','Mifflin–St Jeor uses a different constant. Skip this to browse general recipes without calorie estimates.'))}
+ ${field(tr('Φύλο για την εκτίμηση θερμίδων','Sex for the calorie estimate'),sel('coef',p.coef,[['',tr('Παράλειψη','Skip')],['female',tr('Γυναίκα','Female')],['male',tr('Άνδρας','Male')]]),tr('Προαιρετικό. Χωρίς αυτό το πεδίο μπορείς να δεις τις συνταγές.','Optional. You can browse recipes if you skip this.'))}
  ${field(tr('Ταυτότητα φύλου (προαιρετική)','Gender identity (optional)'),input('gender',p.gender,'text','maxlength="60"'),tr('Χρησιμοποιείται μόνο ως προαιρετικό στοιχείο προφίλ.','Used only as an optional profile detail.'))}
  ${field(tr('Πόλη ή περιοχή (προαιρετική)','City or region (optional)'),input('region',p.region,'text','maxlength="70" placeholder="Αττική"'))}
- ${field(tr('Συνήθης καθημερινή κίνηση','Usual daily activity'),sel('activity',p.activity,[['seated',tr('Κυρίως καθιστική','Mostly seated')],['light',tr('Λίγη καθημερινή κίνηση','Light daily movement')],['moderate',tr('Μέτρια καθημερινή κίνηση','Moderate daily activity')],['active',tr('Σωματικά απαιτητική καθημερινότητα','Physically active routine')]]),tr('Σκέψου μια τυπική εβδομάδα, πριν προσθέσεις νέες προπονήσεις.','Think of a typical week before adding new workouts.'))}
+ ${field(tr('Συνήθης καθημερινή κίνηση','Usual daily activity'),sel('activity',p.activity,[['seated',tr('Κυρίως καθιστική','Mostly seated')],['light',tr('Λίγη καθημερινή κίνηση','Light daily movement')],['moderate',tr('Μέτρια καθημερινή κίνηση','Moderate daily activity')],['active',tr('Έντονη καθημερινή κίνηση','Very active')]]),tr('Σκέψου μια τυπική εβδομάδα, πριν προσθέσεις νέες προπονήσεις.','Think of a typical week before adding new workouts.'))}
  </div></section>
  <section class="card">${head(tr('Ο στόχος σου','Your goal'))}<div class="fields">
  ${field(tr('Τύπος στόχου','Goal type'),sel('goalMode',p.goalMode,[['lose',tr('Κιλά που θέλω να χάσω','Kilograms to lose')],['target',tr('Βάρος-στόχος','Target weight')],['maintain',tr('Συντήρηση','Maintenance')]]))}
@@ -196,7 +209,7 @@ function profilePage(){
  <section class="card">${head(tr('Κίνηση & εξοπλισμός','Movement & equipment'))}<div class="fields">
  ${field(tr('Εμπειρία','Experience'),sel('level',p.level,[['beginner',tr('Αρχάριος','Beginner')],['some',tr('Κάποια εμπειρία','Some experience')],['regular',tr('Ασκούμαι τακτικά','Regularly active')]]))}
  ${field(tr('Εξοπλισμός','Equipment'),sel('equipment',p.equipment,[['none',tr('Χωρίς εξοπλισμό','No equipment')],['band',tr('Λάστιχο αντίστασης','Resistance band')],['weights',tr('Ελαφριά βάρη','Light weights')]]))}
- ${field(tr('Διαθέσιμα λεπτά ανά συνεδρία','Minutes available per session'),num('minutes',p.minutes,'min="5" max="120"'))}
+ ${field(tr('Λεπτά ανά προπόνηση','Minutes per session'),num('minutes',p.minutes,'min="5" max="120"'))}
  ${field(tr('Περιορισμός κίνησης','Movement limitation'),sel('limitation',p.limitation,limits()))}
  </div></section>
  </div><p id="form-error" role="alert" class="notice warn" hidden></p><div class="actions form-actions">
@@ -208,37 +221,51 @@ function mealPage(d){
  const library=d.book.filter(r=>!showOnlySafe||(!d.p.otherAllergy&&safeRecipe(r,d.p)));
  return `${title(tr('Πλάνο διατροφής','Meal plan'),tr('Γεύματα, μερίδες και διατροφική ανάλυση.','Meals, portions, and nutrition details.'),d.plan?btn(tr('Εκτύπωση','Print'),'print','','','print'):'')}${eligibility(d)}
  <div class="page-grid"><section class="card">${head(tr('Εβδομαδιαίο μενού','Weekly menu'),d.plan?dayNames()[day]:'')}${mealList(d,true)}${d.plan?`<p class="small muted field-note">${tr('Οι μερίδες είναι για ένα άτομο. Μαγείρεψε διπλή ποσότητα μόνο όταν το ίδιο γεύμα έχει προγραμματιστεί και την επόμενη ημέρα.','Portions are for one person. Cook tomorrow’s portion as well when the same meal is scheduled the next day.')}</p>`:''}</section>
- <section class="card">${head(tr('Βιβλιοθήκη συνταγών','Recipe library'),tr('Μερίδες αναφοράς και επεξεργασία υλικών.','Reference portions and ingredient editing.'))}
- <div class="actions">${btn(showOnlySafe?tr('Προβολή όλων για αναφορά','Show all for reference'):tr('Φίλτρο του προφίλ','Filter by profile'),'toggle-library','','compact')}</div>
+ <section class="card">${head(tr('Βιβλιοθήκη συνταγών','Recipe library'),tr('Προβολή και αλλαγή συνταγών.','Reference portions and ingredient editing.'))}
+ <div class="actions">${btn(showOnlySafe?tr('Όλες οι συνταγές','Show all for reference'):tr('Με βάση το προφίλ','Filter by profile'),'toggle-library','','compact')}</div>
  ${library.length?library.map(r=>`<article class="meal-row"><div class="meal-icon">${icon('fork')}</div><div><h3>${esc(pair(r.title))}</h3><p class="small muted">${r.time} ${tr('λεπτά','min')}${safeRecipe(r,d.p)?'':tr(' · εκτός προτιμήσεων ή αλλεργιών',' · outside preferences or allergy filters')}</p></div>${btn(tr('Προβολή','View'),'browse',`data-id="${r.id}"`,'compact')}</article>`).join(''):`<p class="small muted field-note">${tr('Δεν υπάρχουν συμβατές συνταγές με το ενεργό φίλτρο.','No matching recipes under the current filter.')}</p>`}</section></div>${printable(d)}`;
 }
 function groceryPage(d){
  const b=d.b;
  const needed=d.plan;
- const storeControl=sel('store',state.store,[['',tr('Προτεινόμενες τιμές καταχωρίσεων','Suggested listing prices')],...b.stores.map(s=>[s,s])], 'id="store-select"');
+ const storeControl=sel('store',state.store,[['',tr('Διαθέσιμες τιμές','Suggested listing prices')],...b.stores.map(s=>[s,s])], 'id="store-select"');
  const actions=needed?btn(tr('Εξαγωγή CSV','Export CSV'),'export','','','download')+btn(tr('Εκτύπωση','Print'),'print','','','print'):'';
  const suggestion=needed?budgetSwap(d.plan,d.p,d.cfg):null;
  return `${title(tr('Λίστα αγορών','Grocery list'),tr('Ποσότητες, διαθέσιμα υλικά στο σπίτι και τιμές στην Ελλάδα.','Quantities, pantry stock, and grocery prices in Greece.'),actions)}
  ${needed?`<section class="card stack">${head(tr('Κόστος εβδομάδας','Weekly cost'),d.p.region||tr('Ελλάδα · ηλεκτρονικές τιμές','Greece · online prices'))}
- <div class="list-pair">${stat(tr('Αξία υλικών που θα χρησιμοποιήσεις','Value of ingredients used'),b.ingredientKnown?eur(b.cost):'—',`${b.ingredientKnown}/${b.rows.length} ${tr('υλικά με τιμή','ingredients priced')}`,'fork')}${stat(tr('Εκτίμηση ταμείου','Estimated checkout'),priceTag(b),priceHint(b),'bag')}</div>
- ${costPanel(d)}
- ${field(tr('Εμφάνιση τιμών','Price view'),storeControl)}
- <p class="small muted">${state.store?esc(state.store):tr('Η προεπιλογή μπορεί να συνδυάζει καταχωρίσεις από διαφορετικά καταστήματα. Τοποθεσία και διαθεσιμότητα ελέγχονται στο κατάστημα.','The default can combine listings from different retailers. Confirm local prices and availability with the retailer.')}</p>
+ <div class="list-pair">${stat(tr('Κόστος υλικών','Value of ingredients used'),b.ingredientKnown?eur(b.cost):'—',`${b.ingredientKnown}/${b.rows.length} ${tr('υλικά με τιμή','ingredients priced')}`,'fork')}${stat(b.complete?tr('Εκτίμηση ταμείου','Estimated checkout'):tr('Μερικό σύνολο','Partial checkout'),priceTag(b),priceHint(b),'bag')}</div>
+ ${costPanel(d,false)}
+ ${field(tr('Τιμές ανά κατάστημα','Price view'),storeControl)}
+ <p class="small muted">${state.store?esc(state.store):tr('Οι τιμές μπορεί να προέρχονται από διαφορετικά καταστήματα.','Prices may come from different retailers.')}</p>
  ${suggestion?note(`<strong>${tr('Μια οικονομικότερη αλλαγή','A lower-cost swap')}</strong><p>${esc(dayNames()[suggestion.day])} · ${esc(pair(d.book.find(r=>r.id===suggestion.alternative.id).title))} · ${tr('εκτίμηση','estimated')} ${eur(suggestion.delta)}${suggestion.partial?tr(' στο γνωστό υποσύνολο',' on the priced subtotal'):''}. ${sign(suggestion.diff[0])}${fmt(suggestion.diff[0])} kcal, ${sign(suggestion.diff[1])}${fmt(suggestion.diff[1],1)} g ${tr('πρωτεΐνης','protein')}, ${sign(suggestion.diff[4])}${fmt(suggestion.diff[4],1)} g ${tr('ινών','fibre')}.</p>${btn(tr('Εφαρμογή αλλαγής','Apply swap'),'budget-swap','','compact')}`):''}
- <form id="pantry-form"><div class="table-wrap"><table><thead><tr><th>${tr('Υλικό και τιμή','Ingredient and price')}</th><th>${tr('Σύνολο μικτό','Required as sold')}</th><th>${tr('Στο σπίτι (g)','Pantry (g)')}</th><th>${tr('Αγορά','Buy')}</th><th>${tr('Περίσσευμα','Left over')}</th></tr></thead><tbody>${b.rows.map(rowMarkup).join('')}</tbody></table></div><div class="actions field-note"><button class="button primary" type="submit">${tr('Ενημέρωση αποθέματος','Update pantry')}</button></div></form></section>`:eligibility(d)}`
+ <form id="pantry-form"><div class="grocery-list">${b.rows.map(rowMarkup).join('')}</div><div class="actions field-note"><button class="button primary" type="submit">${tr('Αποθήκευση αποθέματος','Save pantry')}</button></div></form></section>`:eligibility(d)}`
  +`<section class="card field-note">${head(tr('Τοπικές τιμές','Local prices'),tr('Αποθήκευσε ενημερωμένες τιμές για το δικό σου κατάστημα.','Save updated prices from your local retailer.'))}
  <div class="fields">${field(tr('Υλικό','Ingredient'),sel('price-food','lentils',Object.entries(foods).map(([id,f])=>[id,pair(f.name)]),'id="price-food"'))}<div class="actions">${btn(tr('Επεξεργασία τιμής','Edit price'),'price-current','','','edit')}</div></div>
  </section>${printable(d)}`;
 }
 function rowMarkup(r){
- const entry=r.entry, label=esc(pair(foods[r.id].name));
+ const entry=r.entry, name=pair(foods[r.id].name), label=esc(name);
  const pack=entry?(entry.packLabel??`${fmt(entry.pack)} g`):'';
- return `<tr><td><label class="check"><input type="checkbox" data-check="${r.id}" ${state.checked.includes(r.id)?'checked':''}><strong>${label}</strong></label>
- <div class="small muted">${entry?`${esc(entry.store)}${entry.region?' · '+esc(entry.region):''} · ${eur(entry.price)} / ${esc(pack)} · ${eur(entry.price/entry.pack*1000)}/kg<br>${esc(entry.product??'')} ${entry.approximate?' · '+tr('κατ’ εκτίμηση βάρος','approx. weight'):''}<br>${printDate(entry.date)} ${entry.promo?' · '+tr('Προσφορά','Promotion'):''} ${r.stale?' · '+tr('Παλιά ή μη επιβεβαιωμένη','Stale or unconfirmed'):''}${entry.url?' · '+source(entry.url,tr('Πηγή','Source')):''}`:tr('Δεν υπάρχει τιμή','Price unavailable')}</div>
- ${btn(tr('Τιμή','Price'),'price',`data-id="${r.id}"`,'compact')}</td>
- <td>${fmt(r.required)} g</td><td><label class="field"><input aria-label="${label}" type="number" min="0" max="100000" step="1" value="${r.available||''}" placeholder="0" name="pantry-${r.id}" data-pantry="${r.id}"></label></td>
- <td>${r.need===0?'—':entry?.loose?`${fmt(r.need)} g`:r.count!==null?`${r.count} × ${esc(pack)}`:`${fmt(r.need)} g`}<br><strong>${r.cash===null?'—':eur(r.cash)}</strong></td>
- <td>${fmt(r.left)} g</td></tr>`;
+ const buy=r.need===0?tr('Δεν χρειάζεται','None needed'):entry?.loose?`${fmt(r.need)} g`:
+ r.count!==null?`${r.count} × ${esc(pack)}`:`${fmt(r.need)} g`;
+ const pantryLabel=tr('Στο σπίτι (g)','Pantry (g)');
+ return `<article class="grocery-row" aria-label="${label}">
+   <div class="grocery-product">
+     <label class="check"><input type="checkbox" data-check="${r.id}" ${state.checked.includes(r.id)?'checked':''}><strong>${label}</strong></label>
+     ${entry?`<div class="grocery-source small muted">
+       <p>${esc(entry.store)}${entry.region?' · '+esc(entry.region):''} · ${eur(entry.price)} / ${esc(pack)} · ${eur(entry.price/entry.pack*1000)}/kg</p>
+       ${entry.product?`<p>${esc(entry.product)}${entry.approximate?' · '+tr('κατά προσέγγιση βάρος','approximate weight'):''}</p>`:''}
+       <p>${printDate(entry.date)}${entry.promo?' · '+tr('Προσφορά','Promotion'):''}${r.stale?' · '+tr('Έλεγξε την τιμή','Check price'):''}${entry.url?' · '+source(entry.url,tr('Πηγή','Source')):''}</p>
+     </div>`:`<p class="small muted">${tr('Λείπει η τιμή','Price missing')}</p>`}
+     ${btn(tr('Αλλαγή τιμής','Edit price'),'price',`data-id="${r.id}"`,'compact')}
+   </div>
+   <div class="grocery-quantities">
+     <div><span class="field-label">${tr('Χρειάζεσαι','Required')}</span><strong>${fmt(r.required)} g</strong></div>
+     <label class="field"><span>${pantryLabel}</span><input aria-label="${pantryLabel} · ${label}" type="number" min="0" max="100000" step="1" value="${r.available||''}" placeholder="0" name="pantry-${r.id}" data-pantry="${r.id}"></label>
+     <div><span class="field-label">${tr('Για αγορά','To buy')}</span><span>${buy}</span><strong>${r.cash===null?'—':eur(r.cash)}</strong></div>
+     <div><span class="field-label">${tr('Περισσεύουν','Left over')}</span><strong>${fmt(r.left)} g</strong></div>
+   </div>
+ </article>`;
 }
 function activityPage(d){
  const sample={type:'strength',time:10,gentle:true,sets:1,reps:8,equipment:'none'};
@@ -259,29 +286,6 @@ function progressPage(){
  <section class="card">${head(tr('Εβδομαδιαίοι μέσοι όροι','Weekly averages'))}<p class="small muted">${tr('Προβάλλονται εβδομάδες με τουλάχιστον δύο καταγραφές. Καθημερινές διακυμάνσεις είναι αναμενόμενες.','Weeks need at least two check-ins. Daily weight fluctuations are expected.')}</p>
  ${points.length?`<div class="progress-points">${points.map(x=>`<div class="progress-line"><span>${printDate(x.date)}</span><div aria-hidden="true"><span style="width:${24+(x.mean-lo)/(hi-lo)*76}%"></span></div><strong>${fmt(x.mean,1)} kg</strong></div>`).join('')}</div>`:`<p>${tr('Πρόσθεσε δύο καταγραφές στην ίδια εβδομάδα για να αρχίσεις.','Add two check-ins within the same week to get started.')}</p>`}</section></div>`;
 }
-function methodsPage(d){
- const {e}=d;
- const cards=[
- [tr('Θερμίδες και ρυθμός','Calories and pace'),`<p>${tr('Ενέργεια σε ηρεμία = 10 × βάρος (kg) + 6,25 × ύψος (cm) − 5 × ηλικία + σταθερά. Η σταθερά είναι −161 ή +5. Για τη συντήρηση πολλαπλασιάζουμε επί 1,20, 1,375, 1,55 ή 1,725 ανάλογα με την καθημερινή δραστηριότητα. Οι συντελεστές δραστηριότητας είναι παραδοχές με σημαντική ατομική αβεβαιότητα.','Resting energy expenditure = 10 × weight (kg) + 6.25 × height (cm) − 5 × age + coefficient. The coefficient is −161 or +5. Maintenance uses a factor of 1.20, 1.375, 1.55, or 1.725 for usual activity. Activity factors are assumptions with substantial individual uncertainty.')}</p>
- <p>${tr('Η έναρξη για απώλεια χρησιμοποιεί έναν κανόνα του πρωτοτύπου: 12% κάτω από τη συντήρηση, με μέγιστη μείωση 500 kcal. Η συντήρηση δεν αφαιρεί θερμίδες. Στρογγυλοποιούμε ανά 25 kcal. Η άσκηση δεν αφαιρεί επιπλέον θερμίδες.','The prototype uses a 12% reduction from maintenance for weight loss, capped at 500 kcal. Maintenance uses no reduction. We round to 25 kcal. Workouts do not subtract extra calories.')}</p>
- <p>${tr('Ο ζητούμενος ρυθμός είναι η διαφορά βάρους διά τη διάρκεια. Χρησιμοποιούμε όριο 0,9 kg/εβδομάδα για να εντοπίζουμε βιαστικούς στόχους. Η εκτίμηση ημερομηνίας δεν είναι διαθέσιμη στο πρωτότυπο.','Requested pace is the weight difference divided by the time allowed. A 0.9 kg/week limit flags fast deadlines. Predicted completion dates are unavailable in this prototype.')}</p>
- <ul><li>${source('https://pubmed.ncbi.nlm.nih.gov/2305711/','Mifflin & St Jeor et al. (1990)')}</li><li>${source('https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner','NIDDK Body Weight Planner')}</li><li>${source('https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html','CDC · Losing Weight')}</li></ul>`],
- [tr('Ποιος μπορεί να χρησιμοποιήσει το πλάνο','Who can use the planner'),`<p>${tr('Το πρωτότυπο περιορίζει την εξατομίκευση σε ηλικίες 20–65. ΔΜΣ = kg / m². Ο ΔΜΣ βοηθά στον αρχικό έλεγχο. Κανόνας του πρωτοτύπου: δεν δημιουργούνται στόχοι απώλειας κάτω από τρέχοντα ΔΜΣ 25 ή τελικό ΔΜΣ 18,5 ούτε με ημερήσια εκτίμηση έως 1.200 kcal. Οι κανόνες χρειάζονται κλινικό έλεγχο πριν από δημόσια διάθεση.','The prototype limits personalization to ages 20–65. BMI = kg / m² and is used for screening. Prototype rules pause weight loss below current BMI 25 or target BMI 18.5, or when the estimate is 1,200 kcal/day or less. These rules need clinical review before public release.')}</p>
- <p>${tr('Για εξατομικευμένες συμβουλές σχετικά με ιατρική αγωγή, εγκυμοσύνη, θηλασμό ή διατροφικές διαταραχές, μίλησε με γιατρό ή διαιτολόγο.','For personalized advice about medications, pregnancy, breastfeeding, or eating disorders, speak with a doctor or registered dietitian.')}</p>
- <ul><li>${source('https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html','CDC · Adult BMI Categories')}</li><li>${source('https://www.nice.org.uk/guidance/ng246/chapter/Physical-activity-and-diet','NICE NG246 · Physical activity and diet')}</li></ul>`],
- [tr('Θρεπτικά στοιχεία και μερίδες','Nutrition and portions'),`<p>${tr('Πολλαπλασιάζουμε κάθε τιμή USDA ανά 100 g με τα γραμμάρια του βρώσιμου υλικού και διαιρούμε διά 100. Στους συνολικούς υδατάνθρακες USDA περιλαμβάνονται οι ίνες. Κάθε συνταγή έχει σύνδεσμο προς το ακριβές αναγνωριστικό τροφίμου. Οι μερίδες καλύπτουν το διαθέσιμο μενού και η μέτρηση δεν πιστοποιεί επάρκεια όλων των μικροθρεπτικών συστατικών.','Multiply each USDA value per 100 g by the edible grams and divide by 100. USDA total carbohydrate includes fibre. Each recipe links to the underlying food record. Portions reflect the available menu, and totals do not certify micronutrient adequacy.')}</p>
- <p>${tr('Για προετοιμασία δύο ημερών, ψύξε γρήγορα τις μερίδες και ακολούθησε τις οδηγίες αποθήκευσης. Για συσκευασμένα τρόφιμα έλεγξε την ετικέτα και τυχόν ίχνη αλλεργιογόνων.','For two-day meal prep, chill portions promptly and follow storage guidance. Check packaged-food labels for allergens and traces.')}</p>
- <ul><li>${source(nutritionSource,'USDA FoodData Central · SR Legacy')}</li><li>${source('https://www.fao.org/nutrition/education/food-dietary-guidelines/regions/countries/greece/en/',tr('Εθνικός Διατροφικός Οδηγός για Ενήλικες','Greek National Nutrition Guide for Adults'))}</li><li>${source('https://www.who.int/news-room/fact-sheets/detail/healthy-diet','WHO · Healthy diet')}</li><li>${source('https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts','FoodSafety.gov · Cold Food Storage')}</li></ul>`],
- [tr('Πηγές και κόστος αγορών','Grocery data and costs'),`<p>${tr('Χρησιμοποιούμε χειροκίνητα ελεγμένες ελληνικές καταχωρίσεις της 24/11/2026. Δεν επιβεβαιώθηκε τεκμηριωμένη δημόσια ροή τιμών με άδεια χρήσης. Οι δικές σου τιμές αποθηκεύονται στη συσκευή. Οι καταχωρίσεις άνω των 14 ημερών και οι μη επιβεβαιωμένες προσφορές επισημαίνονται.','The planner uses manually checked Greek retailer listings from 24 November 2026. A documented, permitted public price feed was not verified. Local overrides stay on this device. Listings older than 14 days and unconfirmed promotions are flagged.')}</p>
- <p>${tr('Το κόστος υλικών κατανέμεται αναλογικά στη μικτή ποσότητα πριν από την αφαίρεση αποθέματος. Για το ταμείο αφαιρούμε ό,τι υπάρχει στο σπίτι και στρογγυλοποιούμε προς τα πάνω στις διαθέσιμες συσκευασίες. Είδη με φλούδα, κέλυφος ή υγρό χρησιμοποιούν εκτίμηση απόδοσης.','Ingredient cost is proportional to the as-sold amount before deducting pantry stock. For checkout we deduct stock and round up to retail packs. Foods with peel, shell, or packing liquid use estimated edible yields.')}</p>
- <ul><li>${source('https://www.gov.gr/en/services/1002419/sugkrise-timon-katanalotikon-proionton-lianopoleton-posokanei','Gov.gr · PosoKanei')}</li><li>${source('https://ekatanalotis.gr/','e-Καταναλωτής')}</li><li>${source(ingredientYieldSource,'USDA · SR Legacy purchase yields')}</li></ul>`],
- [tr('Άσκηση','Physical activity'),`<p>${tr('Το πρόγραμμα χρησιμοποιεί τον διαθέσιμο χρόνο, την εμπειρία και τους δηλωμένους περιορισμούς. Ένας άνετος ρυθμός επιτρέπει συζήτηση. Αν έχεις πόνο ή χρειάζεσαι εξατομικευμένη προσαρμογή, ζήτησε επαγγελματική καθοδήγηση.','The schedule uses experience, available minutes, and reported limitations. A comfortable pace allows conversation. Seek professional guidance if you have pain or need an individual adaptation.')}</p><p>${source('https://www.cdc.gov/physical-activity-basics/guidelines/adults.html','CDC · Adult Activity')}</p>`],
- [tr('Δεδομένα στη συσκευή','Data on this device'),`<p>${tr('Προφίλ, τιμές, αλλαγές και μετρήσεις αποθηκεύονται στον browser. Η εφαρμογή δεν στέλνει τις καταχωρίσεις σε διακομιστή. Σε κοινόχρηστη συσκευή χρησιμοποίησε τη διαγραφή από το προφίλ.','The browser stores profiles, prices, edits, and check-ins. The app does not send the entries to a server. On a shared device, delete them from your profile.')}</p>${link(tr('Διαχείριση προφίλ','Manage profile'),'profile')}`],
- ];
- return `${title(tr('Πώς υπολογίζουμε','How we calculate this'),tr('Μέθοδος, πηγές και όρια των εκτιμήσεων.','Methods, sources, and limits of the estimates.'))}
- ${e.ree!==null?`<div class="list-pair field-note">${stat(tr('Ενέργεια σε ηρεμία','Resting energy'),fmt(e.ree)+' kcal',tr('Εκτίμηση ανά ημέρα','Daily estimate'),'fire')}${stat(tr('Συντήρηση','Maintenance'),fmt(e.maintenance)+' kcal',tr('Εκτίμηση ανά ημέρα','Daily estimate'),'target')}</div>`:''}
- <div class="page-grid field-note">${cards.map(([name,body])=>`<section class="card">${head(name)}${body}</section>`).join('')}</div>`;
-}
 function printable(d){
  if(!d.plan)return '';
  const plan=d.plan.map((meals,i)=>`<section><h2>${dayNames()[i]} · ${esc(nSummary(dayNutrition(meals,d.book)))}</h2><ul>${meals.map((m,j)=>`<li><strong>${names()[j]} — ${esc(pair(d.book.find(x=>x.id===m.id).title))}</strong> (${fmt(nutrients(m,d.book)[0])} kcal). ${ingredients(m,d.book).map(([id,g])=>esc(pair(foods[id].name))+' '+g+' g').join(', ')}</li>`).join('')}</ul>${workoutContent(d.workouts[i])}</section>`).join('');
@@ -293,13 +297,13 @@ function render(focus=false){
  qs('.brand small').textContent=tr('Διατροφή & κίνηση','Food & movement');
  qs('.profile-icon').setAttribute('aria-label',tr('Προφίλ','Profile'));
  qs('.sidebar').setAttribute('aria-label',tr('Κεντρική πλοήγηση','Main navigation'));
- qs('#navigation').innerHTML=pageMenu().map(([id,label,i])=>`<a href="#${id}" class="nav-item" ${id===current?'aria-current="page"':''}>${icon(i)}${label}</a>`).join('');
+ qs('#navigation').innerHTML=pageMenu().map(([id,label,i])=>`<a href="#${id}" class="nav-item" ${id===current?'aria-current="page"':''}>${icon(i)}<span>${label}</span></a>`).join('');
  qs('#side-note').innerHTML=`<strong>${icon('lock')} ${tr('Στη συσκευή σου','On your device')}</strong>${tr('Οι καταχωρίσεις μένουν στον browser σου.','Your entries stay in your browser.')}`;
- qs('#breadcrumb').innerHTML=`Πλάνο Υγείας <span>/</span><strong>${pageMenu().find(([id])=>id===current)[1]}</strong>`;
+ qs('#breadcrumb').innerHTML=`<span class="crumb-brand">Πλάνο Υγείας <span aria-hidden="true">/</span></span><strong>${pageMenu().find(([id])=>id===current)[1]}</strong>`;
  qs('#language').innerHTML=icon('globe')+tr('EN','ΕΛ');
  qs('#language').setAttribute('aria-label',tr('Switch to English','Αλλαγή στα Ελληνικά'));
- qs('#footer').innerHTML=`${esc(tr('Πλάνο Υγείας · Ιδιωτικό πρωτότυπο','Πλάνο Υγείας · Private prototype'))} · <a href="#methods">${tr('Πηγές και υπολογισμοί','Sources and calculations')}</a>`;
- qs('#main').innerHTML=({dashboard,profile:profilePage,meals:mealPage,grocery:groceryPage,activity:activityPage,progress:progressPage,methods:methodsPage})[current](d);
+ qs('#footer').textContent=tr('Οι καταχωρίσεις μένουν στη συσκευή σου.','Your entries stay on this device.');
+ qs('#main').innerHTML=({dashboard,profile:profilePage,meals:mealPage,grocery:groceryPage,activity:activityPage,progress:progressPage})[current](d);
  document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
  if(current==='profile') updateGoalFields();
  if(focus){window.scrollTo(0,0);qs('#main').focus({preventScroll:true});}
@@ -371,7 +375,7 @@ function saveProfile(p,isDemo=false){
  state.plan=null;
  state.store='';
  state.checked=[];
- day=(new Date().getDay()+6)%7;
+ day=todayIndex();
  banner='';
  showOnlySafe=true;
  save();
@@ -441,7 +445,6 @@ const actions={
  extend:el=>saveProfile({...profile(),weeks:Number(el.dataset.weeks),timeMode:'weeks'}),
  maintain:()=>saveProfile({...profile(),goalMode:'maintain'}),
  demo:()=>saveProfile({...demo},true),
- 'new-profile':()=>go('profile'),
  print:()=>window.print(),
  export:(_el,d)=>exportGrocery(d),
  'remove-weight':el=>{delete state.weights[el.dataset.id];save();render();},
@@ -516,6 +519,6 @@ document.addEventListener('submit',event=>{
     store:value('store'),region:value('region'),url,loose:fields.has('loose'),promo:fields.has('promo'),yield:Number(value('yield'))/100});
  }
 });
-day=(new Date().getDay()+6)%7;
+day=todayIndex();
 window.addEventListener('hashchange',()=>render(true));
 render();
