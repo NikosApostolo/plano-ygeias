@@ -2,6 +2,8 @@
 
 A Greek-first, browser-local prototype for planning seven days of Mediterranean-style meals, activity, groceries and checkout costs. The interface also supports English.
 
+**[Open the public demo](https://plano-ygeias-demo.nickaposto04.chatgpt.site/)** — no sign-in required. Browse a sample weekly menu, home and gym workouts, and an interactive grocery-cost estimate.
+
 ## Run locally
 
 With Python 3 installed, serve the static files and open [http://localhost:8000](http://localhost:8000).
