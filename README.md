@@ -12,25 +12,19 @@ With Python 3 installed, serve the static files and open [http://localhost:8000]
 python3 -m http.server 8000 --directory dist
 ```
 
-Run calculation tests with Node.js 24 or later.
+On Codex Cloud, port 8000 is reserved. From the repository root run `python3 -m http.server 3000 --bind 0.0.0.0 --directory dist`. Python 3 and Node.js 24 or later are sufficient for local development and the test suite.
+
+Run the automated tests with:
 
 ```sh
 node --test
 ```
 
-## Project files
+## Structure and documentation
 
-| File | Contents |
-| --- | --- |
-| `dist/index.html`, `dist/style.css`, `dist/app.mjs` | Bilingual browser interface |
-| `dist/engine.mjs` | Profile validation, eligibility, meal combinations, calorie and cost calculations |
-| `dist/workouts.mjs` | Gym and home training, session timing and exercise-energy estimates |
-| `dist/recipes.mjs` | Editable ingredient quantities and preparation instructions |
-| `dist/foods.mjs` | USDA FoodData Central SR Legacy records and estimated edible yields |
-| `dist/prices.mjs` | Source-linked retailer snapshot checked on 24 November 2026 |
-| `test/engine.test.mjs` | Calculation and eligibility regression tests |
-
-The prototype needs no app account or API keys. User profile data, local overrides, and check-ins stay in the browser. The hosted app opens without sign-in.
+- [Κατασκευή και συντήρηση](docs/architecture.md) covers each module, the data flow, worked examples and maintenance of recipes, prices, translations and calculation rules.
+- [Ασφάλεια και αποθήκευση δεδομένων](docs/security-review.md) explains the technical review, browser storage, device-data deletion and verification limits.
+- `dist/` contains the complete static app. `test/` contains Node.js regression tests.
 
 ## Calculation methods and sources
 

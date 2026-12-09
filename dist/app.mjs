@@ -5,20 +5,12 @@ import { prices } from './prices.mjs';
 import { demo, slots, localDate, dayNumber, validate, estimate, makePlan, basket, ingredients, nutrients,
  dayNutrition, optionsFor, budgetSwap, exercise, weightTrend, safeRecipe, recipesForSlot } from './engine.mjs';
 
-const key='plano-ygeias-v1';
-const clean=()=>({lang:0,profile:null,plan:null,today:localDate(),pantry:{},prices:{},edits:{},weights:{},store:'',checked:[],isDemo:false});
-let state=clean();
-try {
- const saved=localStorage.getItem(key);
- if(saved){
-   state={...state,...JSON.parse(saved)};
-   if(state.profile&&Object.hasOwn(state.profile,'gender')){
-     delete state.profile.gender;
-     localStorage.setItem(key,JSON.stringify(state));
-   }
- }
-} catch {}
-let lang=state.lang, day=0, banner='', showOnlySafe=true, printFrom='dashboard';
+import { storageKey, emptyState, restoreState, priceOverride, webUrl } from './storage.mjs';
+
+let state=emptyState(), storageWarning='';
+try { state=restoreState(localStorage.getItem(storageKey)); }
+catch { storageWarning='access'; }
+let lang=state.lang, day=0, showOnlySafe=true, printFrom='dashboard';
 const qs=s=>document.querySelector(s);
 const tr=(el,en)=>lang?en:el;
 const pair=arr=>arr[lang];
@@ -76,13 +68,28 @@ const data=()=>{
  }
  return {p,e,plan,b,book,cfg,workouts:exercise(p,e)};
 };
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(state));}catch{banner=tr('Ο browser δεν επιτρέπει την αποθήκευση.','This browser is blocking local storage.');}};
+const storageMessage=()=>storageWarning==='delete'
+ ?tr('Η διαγραφή απέτυχε. Δοκίμασε ξανά ή καθάρισε τα δεδομένα του ιστοτόπου από τις ρυθμίσεις του browser.','Deletion failed. Try again or clear this site’s data in your browser settings.')
+ :tr('Ο browser δεν επιτρέπει την τοπική αποθήκευση.','This browser is blocking local storage.');
+function showStorageWarning(){
+ const notice=qs('#storage-warning');
+ notice.hidden=!storageWarning;
+ notice.textContent=storageWarning?storageMessage():'';
+}
+function save(){
+ try { localStorage.setItem(storageKey,JSON.stringify(state)); storageWarning=''; }
+ catch { storageWarning='access'; }
+ showStorageWarning();
+}
 let toastTimer;
 function toast(message){clearTimeout(toastTimer);qs('#toast').textContent=message;toastTimer=setTimeout(()=>{qs('#toast').textContent='';},3600);}
 const go=id=>page()===id?render(true):location.hash=id;
 const btn=(text,action,identity='',cls='',symbol='')=>`<button class="button ${cls}" type="button" data-action="${action}" ${identity}>${symbol?icon(symbol):''}<span>${esc(text)}</span></button>`;
 const link=(text,href,cls='',symbol='')=>`<a class="button ${cls}" href="#${href}">${symbol?icon(symbol):''}<span>${esc(text)}</span></a>`;
-const source=(url,label)=>`<a class="source-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+const source=(url,label)=>{
+ const href=webUrl(url);
+ return href?`<a class="source-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:esc(label);
+};
 const note=(txt,warn=false)=>`<div class="notice${warn?' warn':''}">${txt}</div>`;
 const textNotice=(txt,warn=false)=>note(esc(txt),warn);
 const title=(name,sub='',actions='',eyebrow='')=>`<div class="intro"><div>${eyebrow?`<p class="eyebrow">${icon('calendar')} ${esc(eyebrow)}</p>`:''}<h1>${esc(name)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div>${actions?`<div class="actions">${actions}</div>`:''}</div>`;
@@ -223,7 +230,6 @@ const limits=()=>[['none',tr('Καμία','None')],['low',tr('Προτιμώ ή�
 function profilePage(d){
  const p=state.profile??{...demo,age:'',height:'',weight:'',goal:'',coef:'',region:'',budget:null,activity:'seated',equipment:'none'};
  return `${title(tr('Προφίλ & στόχος','Profile & goal'),tr('Όσα χρειάζονται για να προσαρμοστεί το πλάνο σου.','Set your preferences and build your week.'),btn(tr('Φόρτωση δοκιμής','Load demo'),'demo'))}
- ${banner?textNotice(banner,true):''}
  ${state.profile&&!state.isDemo&&d.e.mode==='loss'&&d.e.pace!==null?`<p class="muted">${tr(`Στόχος ${fmt(d.e.target,1)} kg σε ${fmt(d.e.weeks,1)} εβδομάδες`,`Goal ${fmt(d.e.target,1)} kg in ${fmt(d.e.weeks,1)} weeks`)} · ${fmt(d.e.pace,2)} kg/${tr('εβδομάδα','week')}</p>`:''}
  <form id="profile-form" novalidate><div class="page-grid">
  <section class="card">${head(tr('Τα στοιχεία σου','Your details'))}<div class="fields">
@@ -363,6 +369,7 @@ function render(focus=false){
  qs('#language').innerHTML=icon('globe')+tr('EN','ΕΛ');
  qs('#language').setAttribute('aria-label',tr('Switch to English','Αλλαγή στα Ελληνικά'));
  qs('.skip-link').textContent=tr('Μετάβαση στο περιεχόμενο','Skip to content');
+ showStorageWarning();
  qs('#footer').textContent=tr('Οι καταχωρίσεις μένουν στη συσκευή σου.','Your entries stay on this device.');
  qs('#main').innerHTML=({dashboard,profile:profilePage,meals:mealPage,grocery:groceryPage,activity:activityPage,progress:progressPage,print:printPage})[current](d);
  document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
@@ -429,7 +436,7 @@ function priceDialog(id){
  ${field(tr('Βρώσιμο ποσοστό (%)','Edible percentage (%)'),num('yield',100*(current?.yield??foods[id].yield??1),'required min="1" max="100" step="0.1"'))}
  ${field(tr('Λήξη προσφοράς (προαιρετική)','Promotion expires (optional)'),input('until',current?.until,'date'))}
  </div><div class="checks">${check('loose',tr('Χύμα / με το κιλό','Sold loose / by weight'),current?.loose)}${check('promo',tr('Προσφορά','Promotion'),current?.promo)}</div>
- <p class="notice warn" id="price-error" role="alert" hidden></p><div class="actions form-actions">
+ <p class="notice warn" id="price-error" role="alert" tabindex="-1" hidden></p><div class="actions form-actions">
  <button class="button primary" type="submit">${tr('Αποθήκευση τιμής','Save price')}</button>
  ${btn(tr('Χωρίς διαθέσιμη τιμή','Mark price unavailable'),'price-missing',`data-id="${id}"`)}
  ${btn(tr('Τιμή καταλόγου','Restore snapshot price'),'reset-price',`data-id="${id}"`)}
@@ -443,7 +450,6 @@ function saveProfile(p,isDemo=false){
  state.store='';
  state.checked=[];
  day=todayIndex();
- banner='';
  showOnlySafe=true;
  save();
  go('dashboard');
@@ -482,7 +488,7 @@ function setPrice(id,value){
 function exportGrocery(d){
  const row=values=>values.map(v=>{
   const string=String(v);
-  const guarded=/^[=+@\-\t\r]/.test(string)?"'"+string:string;
+  const guarded=/^[\t\r\n]|^\s*[=+@\-＝＋＠－]/u.test(string)?"'"+string:string;
   return '"'+guarded.replaceAll('"','""')+'"';
  }).join(';');
  const lines=[row(tr(['Υλικό','Απαιτείται (g)','Στο σπίτι (g)','Απομένει για αγορά (g)','Συσκευασίες','Εκτίμηση (€)','Κατάστημα','Έλεγχος','Κατάσταση','Πηγή'],['Ingredient','Required (g)','Pantry (g)','Net to buy (g)','Packs','Estimate (€)','Retailer','Date checked','Status','Source'])),
@@ -493,6 +499,28 @@ function exportGrocery(d){
  a.download='plano-ygeias-groceries.csv';
  a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function deleteDeviceData(){
+ try { localStorage.removeItem(storageKey); }
+ catch {
+  storageWarning='delete';
+  showStorageWarning();
+  qs('#delete-error').textContent=storageMessage();
+  return;
+ }
+ resetDeviceView();
+ toast(tr('Τα δεδομένα διαγράφηκαν.','Your data was deleted.'));
+}
+function resetDeviceView(){
+ state=emptyState();
+ lastPlan=lastPlanKey=undefined;
+ lang=0;
+ day=todayIndex();
+ showOnlySafe=true;
+ printFrom='dashboard';
+ storageWarning='';
+ if(dialog.open) dialog.close();
+ go('dashboard');
 }
 const actions={
  day:el=>{day=Number(el.dataset.day);render();qs(`[data-day="${day}"]`)?.focus();},
@@ -520,8 +548,8 @@ const actions={
  'print-now':()=>window.print(),
  export:(_el,d)=>exportGrocery(d),
  'remove-weight':el=>{delete state.weights[el.dataset.id];save();render();},
- delete:()=>openDialog(tr('Διαγραφή δεδομένων','Delete data'),`<p>${tr('Θα διαγραφούν το προφίλ, οι καταγραφές, οι τιμές και οι αλλαγές σε αυτή τη συσκευή.','This removes your profile, check-ins, prices and edits from this device.')}</p>${btn(tr('Διαγραφή','Delete'),'confirm-delete','','danger')}`),
- 'confirm-delete':()=>{try{localStorage.removeItem(key);}catch{}state=clean();lang=0;banner='';dialog.close();go('dashboard');toast(tr('Τα δεδομένα διαγράφηκαν.','Your data was deleted.'));},
+ delete:()=>openDialog(tr('Διαγραφή δεδομένων','Delete data'),`<p>${tr('Θα διαγραφούν το προφίλ, οι καταγραφές, οι τιμές και οι αλλαγές σε αυτή τη συσκευή.','This removes your profile, check-ins, prices and edits from this device.')}</p><p id="delete-error" role="alert"></p>${btn(tr('Διαγραφή','Delete'),'confirm-delete','','danger')}`),
+ 'confirm-delete':deleteDeviceData,
 };
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');
@@ -529,8 +557,8 @@ document.addEventListener('click',e=>{
   e.preventDefault();
   qs('#main').focus();
  }else if(el){
-  const action=actions[el.dataset.action];
-  if(action)action(el,data());
+  const name=el.dataset.action;
+  if(Object.hasOwn(actions,name)) actions[name](el,data());
  }else if(e.target.closest('#language')){
    lang=1-lang;
    state.lang=lang;
@@ -573,9 +601,9 @@ document.addEventListener('submit',event=>{
  }
  if(form.id==='weight-form'){
   const date=String(fields.get('date')), weight=Number(fields.get('weight'));
-  if(!Number.isFinite(dayNumber(date))||date>localDate()||weight<30||weight>350)return;
+  if(!Number.isFinite(dayNumber(date))||date>localDate()||!Number.isFinite(weight)||weight<30||weight>350)return;
   state.weights[date]=weight;
-  save();render();toast(tr('Η μέτρηση αποθηκεύτηκε.','Check-in saved.'));
+  save();render();qs('#weight-form [name=weight]').focus();toast(tr('Η μέτρηση αποθηκεύτηκε.','Check-in saved.'));
  }
  if(form.id==='recipe-form'){
   const id=form.dataset.id;
@@ -587,17 +615,21 @@ document.addEventListener('submit',event=>{
  }
  if(form.id==='price-form'){
   const value=k=>String(fields.get(k)??'').trim();
-  const url=value('url');
-  if(!value('store')||(url&&!/^https?:\/\//i.test(url))){
+  const entry=priceOverride({price:Number(value('price')),pack:Number(value('pack')),date:value('date'),until:value('until'),
+    store:value('store'),region:value('region'),url:value('url'),loose:fields.has('loose'),promo:fields.has('promo'),yield:Number(value('yield'))/100});
+  if(!entry){
     const box=qs('#price-error');
-    box.textContent=tr('Συμπλήρωσε όνομα καταστήματος και σύνδεσμο HTTP ή HTTPS, αν υπάρχει.','Enter a retailer name and an HTTP or HTTPS link if you supply one.');
+    box.textContent=tr('Έλεγξε την τιμή, την ποσότητα, την ημερομηνία και τον προαιρετικό σύνδεσμο HTTP ή HTTPS.','Check the price, quantity, date and optional HTTP or HTTPS link.');
     box.hidden=false;
+    box.focus();
     return;
   }
-  setPrice(form.dataset.id,{price:Number(value('price')),pack:Number(value('pack')),date:value('date'),until:value('until'),
-    store:value('store'),region:value('region'),url,loose:fields.has('loose'),promo:fields.has('promo'),yield:Number(value('yield'))/100});
+  setPrice(form.dataset.id,entry);
  }
 });
 day=todayIndex();
+window.addEventListener('storage',event=>{
+ if(event.storageArea===localStorage&&(event.key===storageKey||event.key===null)&&event.newValue===null) resetDeviceView();
+});
 window.addEventListener('hashchange',()=>render(true));
 render();
