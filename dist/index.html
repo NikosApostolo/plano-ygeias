@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Εβδομαδιαίο πλάνο διατροφής, άσκησης και αγορών στην Ελλάδα.">
+<meta name="description" content="Εβδομαδιαίο πλάνο διατροφής και αγορών στην Ελλάδα.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b392d">
@@ -15,18 +15,16 @@
 <a class="skip-link" href="#main">Μετάβαση στο περιεχόμενο</a>
 <div class="shell">
  <aside aria-label="Navigation" class="sidebar">
-  <a href="#dashboard" class="brand"><span class="brand-icon" data-icon="leaf"></span><span>Πλάνο Υγείας<small>Διατροφή &amp; κίνηση</small></span></a>
+  <div class="brand-row">
+   <a href="#dashboard" class="brand"><span class="brand-icon" data-icon="leaf"></span><span>Πλάνο Υγείας<small>Εβδομαδιαία διατροφή</small></span></a>
+   <button id="language" class="language" type="button"></button>
+  </div>
   <nav id="navigation"></nav>
-  <div id="side-note" class="side-note"></div>
  </aside>
  <div class="workspace">
-  <header class="topbar">
-   <div id="breadcrumb" class="breadcrumb"></div>
-   <div class="header-actions"><button id="language" class="language" type="button"></button><a href="#profile" class="profile-icon" aria-label="Profile" data-icon="user"></a></div>
-  </header>
   <p id="storage-warning" class="notice warn" role="alert" hidden></p>
   <main id="main" tabindex="-1"></main>
-  <footer id="footer"></footer>
+  <footer><span id="footer-note"></span><a id="movement-link" href="#activity">Καθημερινή κίνηση</a></footer>
  </div>
 </div>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>

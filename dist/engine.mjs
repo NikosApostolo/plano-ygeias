@@ -67,37 +67,70 @@ export const ingredients=(entry,book=recipes)=>Object.entries(book.find(x=>x.id=
   .map(([id,g])=>[id,Math.max(1,Math.round(g*entry.scale))]);
 export const nutrients=(entry,book=recipes)=>ingredients(entry,book).reduce((total,[id,g])=>sum(total,foods[id].n.map(v=>v*g/100)),[0,0,0,0,0]);
 export const dayNutrition=(day,book=recipes)=>day.reduce((a,e)=>sum(a,nutrients(e,book)),[0,0,0,0,0]);
-const dayProduce=(day,book)=>day.flatMap(e=>ingredients(e,book)).reduce((sum,[id,g])=>
-  sum+(['banana','apple','orange','carrot','tomato','cucumber','onion','greens','zucchini'].includes(id)?g:0),0);
+const produceIds=new Set(['banana','apple','orange','carrot','tomato','cucumber','onion','greens','zucchini']);
 export const recipesForSlot=(p,type,book=recipes)=>
  book.filter(r=>r.type===type&&r.active<=p.cook&&safeRecipe(r,p));
+
 export function makePlan(p, e, book=recipes) {
  if(e.start===null||e.borderline) return null;
  const pool=slots.map(type=>recipesForSlot(p,type,book));
  if(pool.some(x=>!x.length)) return null;
+
+ // A recipe's rounded ingredient weights depend only on its scale.
+ const measured=new Map();
+ function measure(recipe, scale){
+   const key=recipe.id+':'+scale;
+   if(!measured.has(key)){
+     let calories=0, fibre=0, produce=0;
+     for(const [id,grams] of Object.entries(recipe.items)){
+       const g=Math.max(1,Math.round(grams*scale));
+       calories+=foods[id].n[0]*g/100;
+       fibre+=foods[id].n[4]*g/100;
+       if(produceIds.has(id)) produce+=g;
+     }
+     measured.set(key,{calories,fibre,produce});
+   }
+   return measured.get(key);
+ }
+ const baseCalories=new Map(pool.flat().map(recipe=>[recipe.id,measure(recipe,1).calories]));
+ const candidates=[];
+ for(const b of pool[0]) for(const l of pool[1]) for(const d of pool[2]) for(const s of pool[3]){
+   const variants=[b,l,d,s];
+   const base=variants.reduce((total,r)=>total+baseCalories.get(r.id),0);
+   const scale=Math.round(e.start/base*100)/100;
+   if(scale<.60||scale>1.60) continue;
+   let calories=0, fibre=0, produce=0;
+   for(const recipe of variants){
+     const n=measure(recipe,scale);
+     calories+=n.calories;
+     fibre+=n.fibre;
+     produce+=n.produce;
+   }
+   if(calories<=1200) continue;
+   const nutritionRank=Math.abs(1-scale)*40+Math.max(0,25-fibre)*4+Math.max(0,400-produce)*.04;
+   candidates.push({variants,scale,nutritionRank});
+ }
+ if(!candidates.length) return null;
+
  const use={};
  const plan=[];
  for(let i=0;i<7;i++){
    let best=null, score=Infinity;
-   for(const b of pool[0]) for(const l of pool[1]) for(const d of pool[2]) for(const s of pool[3]){
-     const variants=[b,l,d,s];
-     const base=variants.map(r=>({id:r.id,scale:1}));
-     const ratio=Math.round(e.start/dayNutrition(base,book)[0]*100)/100;
-     if(ratio<.60||ratio>1.60) continue;
-     const day=base.map(r=>({...r,scale:ratio}));
-     const n=dayNutrition(day,book);
-     if(n[0]<=1200) continue;
-     const rank=variants.reduce((a,r,j)=>{
-       const repeat=plan[i-1]?.[j].id===r.id;
-       const mealPrep=p.batch&&[1,2].includes(j)&&[1,3].includes(i);
-       return a+(use[r.id]||0)*16+(repeat?(mealPrep?-24:27):0)
-         +(pool[j][(i+j*3)%pool[j].length].id===r.id?-7:0);
-     },0)+Math.abs(1-ratio)*40+Math.max(0,25-n[4])*4+Math.max(0,400-dayProduce(day,book))*.04;
-     if(rank<score){best=day;score=rank;}
+   const previous=plan[i-1];
+   const batchDay=p.batch&&(i===1||i===3);
+   const preferred=pool.map((recipes,j)=>recipes[(i+j*3)%recipes.length].id);
+   for(const candidate of candidates){
+     const varietyRank=candidate.variants.reduce((total,r,j)=>{
+       const repeat=previous?.[j].id===r.id;
+       return total+(use[r.id]||0)*16+(repeat?(batchDay&&(j===1||j===2)?-24:27):0)
+         +(preferred[j]===r.id?-7:0);
+     },0);
+     const rank=varietyRank+candidate.nutritionRank;
+     if(rank<score){best=candidate;score=rank;}
    }
-   if(!best) return null;
-   for(const {id} of best) use[id]=(use[id]||0)+1;
-   plan.push(best);
+   const day=best.variants.map(({id})=>({id,scale:best.scale}));
+   for(const {id} of day) use[id]=(use[id]||0)+1;
+   plan.push(day);
  }
  return plan;
 }
