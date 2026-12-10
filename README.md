@@ -2,7 +2,13 @@
 
 A Greek-first, browser-local prototype for planning seven days of Mediterranean-style meals, groceries and checkout costs. The interface also supports English.
 
-**[Open the full web app](https://plano-ygeias.nickaposto04.chatgpt.site/)** — no sign-in required. Set a goal, build a menu, swap meals, and plan your groceries. The optional everyday movement guide is linked in the footer.
+**[Open the full web app](https://plano-ygeias.nickaposto04.chatgpt.site/)** — no sign-in required. Set a goal, build a menu, swap meals, and plan your groceries.
+
+## Download the offline app
+
+Download the ZIP from [GitHub Releases](https://github.com/NikosApostolo/plano-ygeias/releases/latest), extract it, and open `index.html` in your browser. Keep the file in the same location and browser for access to saved profiles. Hosted and downloaded copies use separate storage.
+
+If your browser restricts local files, serve the extracted folder with `python3 -m http.server 3000 --bind 127.0.0.1` and open `http://127.0.0.1:3000`. To rebuild the ZIP from source, install esbuild 0.25.12 on your PATH and run `python3 scripts/package.py` from the repository root.
 
 ## Run locally
 
@@ -63,11 +69,10 @@ Personalization is limited to ages 20–65. The screening rules also pause plans
 - [NICE NG246 dietary approaches](https://www.nice.org.uk/guidance/ng246/chapter/Physical-activity-and-diet)
 - [NIDDK Body Weight Planner](https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner)
 
-### Recipes and everyday movement
+### Recipes
 
 Recipe totals multiply each [USDA FoodData Central SR Legacy](https://fdc.nal.usda.gov/download-datasets/) nutrient value per 100 g by the edible grams and divide by 100. USDA total carbohydrate includes fibre. Ingredient links identify the underlying record. Meal plans respect selected ingredient exclusions, and the displayed nutrients do not certify micronutrient adequacy. See the [Greek National Nutrition Guide](https://www.fao.org/nutrition/education/food-dietary-guidelines/regions/countries/greece/en/) and the [FoodSafety.gov storage guidelines](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts).
 
-The optional [CDC adult activity guidance](https://www.cdc.gov/physical-activity-basics/guidelines/adults.html) complements the meal planner. The planner uses no exercise schedule, workout calorie estimate, or equipment input. Previously saved profiles continue to load.
 
 ### Grocery estimates
 

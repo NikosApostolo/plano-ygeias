@@ -15,17 +15,16 @@ test('missing or malformed records start with the empty device state', () => {
  }
 });
 
-test('legacy home profiles keep equipment and valid saved swaps', () => {
- const {venue,gymStrength,gymCardio,...legacy}=demo;
- const profile={...legacy,gender:'discarded'};
+test('legacy profiles retain meal swaps and discard retired fields', () => {
+ const profile={...demo,equipment:'band',venue:'gym',gender:'discarded'};
  const plan=makePlan(profile,estimate(profile));
  const alternative=optionsFor(plan,0,0,profile)[0];
  assert.ok(alternative);
  const swapped=plan.with(0,plan[0].with(0,alternative));
  const state=restore({profile,plan:swapped,lang:1});
  assert.deepEqual(state.plan,swapped);
- assert.equal(state.profile.venue,'home');
- assert.equal(state.profile.equipment,demo.equipment);
+ assert.equal(state.profile.venue,undefined);
+ assert.equal(state.profile.equipment,undefined);
  assert.ok(!Object.hasOwn(state.profile,'gender'));
  assert.equal(state.lang,1);
 });
