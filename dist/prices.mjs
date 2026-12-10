@@ -18,6 +18,7 @@ function masoutis(product, pack, price, details = {}) {
 
 // “pack” is grams for recipe/checkout arithmetic. A loose listing uses a 1 kg
 // reference quantity. Approximate weights and yields are explicitly flagged.
+// An offer can include `until` (YYYY-MM-DD) and bilingual `terms` [el, en].
 export const prices = {
   oats: [
     sklavenitis('MILLHOUSE Νιφάδες Βρώμης', 500, 1.08, '/eidi-proinoy-rofimata/'),
