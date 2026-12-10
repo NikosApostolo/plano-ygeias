@@ -14,19 +14,32 @@ python3 -m http.server 8000 --directory dist
 
 On Codex Cloud, port 8000 is reserved. From the repository root run `python3 -m http.server 3000 --bind 0.0.0.0 --directory dist`. Python 3 and Node.js 24 or later are sufficient for local development and the test suite.
 
-Run the automated tests with:
+Run the calculation and storage tests from the repository root with Node.js 24 or later.
 
 ```sh
 node --test
 ```
 
+The optional Chromium smoke test exercises Greek and English at 390 px and 1440 px, including partial baskets and cancelling or confirming a budget swap. Its runner expects the local server on port 3000. [Browser test setup and screenshot options](docs/architecture.md#έλεγχος-σε-browser)
+
 ## Use the planner
 
-1. Set a weight-maintenance or weight-loss goal and enter the details used to estimate daily energy needs.
-2. Open the weekly menu, pick a day, and swap a meal to see the effect on that day's calories and, where prices are complete, the weekly checkout estimate.
-3. Check off groceries as you shop. Open **Pantry stock**, **Retailers and prices**, or **Local prices** when you need them. Weight check-ins are optional.
+1. **Set your goal.** Choose weight maintenance or weight loss. Add your cooking time per meal, dietary exclusions and optional weekly grocery budget.
+2. **Plan your week.** Choose a day to see breakfast, lunch, dinner and a snack. Open a recipe for portion weights and instructions, or preview a swap to see the change in daily calories and, when both baskets are fully priced, weekly checkout cost. The library contains 37 recipes: 9 breakfasts, 10 lunches, 10 dinners and 8 snacks.
+3. **Shop for what is missing.** Select a mixed basket or a single retailer. Enter what you have under **Pantry stock**, check off items, export the list to CSV or print the plan. **Local prices** lets you update a listing on your device.
+4. **Track progress if you wish.** Weight check-ins and weekly averages are available under **Progress**. Your profile, meal changes, prices and check-ins are stored in this browser. On a shared device, use **Profile → Delete device data** to remove them.
 
-The recipe library has 37 recipes and can be filtered by meal type. The update adds four breakfasts, four lunches, four dinners, and four snacks. It uses ingredients with existing nutrition records and retail listings.
+### Cooking time and two-day portions
+
+**Prep time per meal** limits the hands-on minutes for each recipe and its suggested swaps. A recipe with 10 minutes of active prep and 30 minutes of waiting fits a 15-minute limit. Its total time is 40 minutes. Recipes that need overnight soaking flag that extra time separately.
+
+With **Cook for today and tomorrow** enabled, the planner can repeat lunch or dinner on consecutive days. Open **Cook together** beside a paired meal to see both days and the combined ingredient weights. For example, if Monday's serving needs 75 g of dry lentils and Tuesday's needs 90 g, prepare 165 g for the two portions.
+
+### Reading your weekly budget
+
+The weekly budget is a shopping target. The grocery screen shows it alongside **Estimated checkout**. If a fully priced basket exceeds your target, the app looks for a compatible single-meal swap that lowers the bill. Review the replacement, estimated saving, new checkout and any remaining overrun. Confirm to update the menu and shopping list, or close the preview to keep the current plan. If no qualifying swap is found, the screen says so.
+
+**Partial total** means some items you still need have no price. Open **Prices missing** to see them. If priced items alone already exceed the budget, the app shows that overrun. A positive budget balance is shown only when the basket is complete and its prices and promotions pass the freshness checks.
 
 ## Structure and documentation
 
@@ -61,6 +74,8 @@ The optional [CDC adult activity guidance](https://www.cdc.gov/physical-activity
 The browser uses the recorded retail snapshot, dated **24 November 2026**. It does not retrieve live prices. The catalogue has 24 ingredient listings from **Σκλαβενίτης** and 3 from **Μασούτης**. Coverage in the app counts only items still needed for the selected week and pantry. The mixed view uses the first available listing for each item, with an applicable local price taking precedence. The single-retailer view keeps that store selected even if its coverage is partial and shows which ingredients have no price.
 
 The estimate at checkout deducts pantry stock and rounds packaged items up to whole packs. Loose items are priced by the remaining weight. The separate ingredient value uses the proportional cost of the as-sold quantity, including ingredients already at home. Quantities in recipes refer to the edible portion in the documented food state. An offer-specific or ingredient-level edible fraction converts to as-sold weight. Exact checkout prices depend on location, package weight, availability and promotion terms.
+
+For example, using 200 g from a 500 g pack priced at €2 contributes €0.80 to ingredient value. With an empty pantry, one whole pack adds €2 to checkout and leaves 300 g. If you already have 200 g at home, checkout for that item is €0.
 
 To update the snapshot, check the official listing for the same product and add the product link, observation date, price, net or drained weight, sale unit and applicable region to `dist/prices.mjs`. For promotions, record the expiry and any conditions such as loyalty membership. Omit unverified prices. If an offer expires or the price is older than 14 days, the app flags the historical figure. An offer with no known expiry is marked unconfirmed. Personal price entries can still be managed under **Local prices**.
 
