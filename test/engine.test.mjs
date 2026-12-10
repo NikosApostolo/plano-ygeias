@@ -120,7 +120,7 @@ test('Snapshot rows cover all ingredients and checkout matches independent pack 
    cents+=Math.round(offer.price*100*(offer.loose?gross/offer.pack:Math.ceil(gross/offer.pack)));
  }
  assert.equal(b.total,cents/100);
- assert.equal(b.total,63.72);
+ assert.equal(b.total,65.10);
  assert.equal(purchaseGrams('sardines',70,{yield:.7}),100);
 });
 
@@ -221,4 +221,39 @@ test('Workout calorie examples use the selected mode and account for strength br
  const missing={...p,weight:undefined};
  assert.equal(exercise(missing,estimate(missing,date))[0].calories,null);
  assert.equal(estimate({...p,venue:'home'},date).start,estimate(p,date).start);
+});
+
+test('the expanded bilingual catalog surfaces every new recipe in a plan or compatible swap', () => {
+ const originalCounts={breakfast:5,lunch:6,dinner:6,snack:4};
+ const expanded=recipes.slice(21);
+ assert.equal(new Set(recipes.map(r=>r.id)).size,recipes.length);
+ for(const [type,count] of Object.entries(originalCounts)){
+  assert.equal(recipes.filter(r=>r.type===type).length,count+4);
+ }
+ for(const r of expanded){
+  assert.match(r.title[0],/\p{Script=Greek}/u);
+  assert.match(r.steps[0],/\p{Script=Greek}/u);
+  assert.match(r.title[1],/[A-Za-z]/);
+  assert.match(r.steps[1],/[A-Za-z]/);
+  assert.ok(r.active>0 && r.active<=r.time);
+  assert.ok(Object.entries(r.items).every(([id,g])=>Object.hasOwn(foods,id)&&Number.isInteger(g)&&g>0));
+ }
+
+ const available=new Set();
+ for(const profile of [demo,{...demo,goalMode:'maintain'},{...demo,diet:'veg',allergens:['nuts','fish']}]){
+  const plan=weekly(profile);
+  assert.ok(plan);
+  assert.equal(basket(plan,{today:date}).complete,true);
+  for(const [i,meals] of plan.entries()) for(const [j,meal] of meals.entries()){
+   const choices=[meal,...optionsFor(plan,i,j,profile)];
+   for(const choice of choices){
+    const recipe=recipes.find(r=>r.id===choice.id);
+    assert.ok(recipe.active<=profile.cook);
+    assert.ok(safeRecipe(recipe,profile));
+    assert.ok(Number.isFinite(nutrients(choice)[0]));
+    available.add(choice.id);
+   }
+  }
+ }
+ assert.deepEqual(expanded.filter(r=>!available.has(r.id)),[]);
 });
