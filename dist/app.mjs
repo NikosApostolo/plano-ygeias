@@ -2,7 +2,7 @@ import { foods } from './foods.mjs';
 import { recipes } from './recipes.mjs';
 import { prices } from './prices.mjs';
 import { demo, slots, localDate, dayNumber, validate, estimate, makePlan, basket, ingredients, nutrients,
- dayNutrition, optionsFor, budgetSwap, weightTrend, safeRecipe, recipesForSlot } from './engine.mjs';
+ dayNutrition, optionsFor, budgetSwap, budgetDifference, pairedPortions, weightTrend, safeRecipe, recipesForSlot } from './engine.mjs';
 
 import { storageKey, emptyState, restoreState, priceOverride, webUrl } from './storage.mjs';
 
@@ -128,6 +128,10 @@ function eligibility(d){
  return '';
 }
 const chooser=()=>`<div class="day-picker" role="group" aria-label="${tr('Ημέρα πλάνου','Plan day')}">${days().map((d,i)=>`<button type="button" data-action="day" data-day="${i}" aria-pressed="${i===day}" aria-label="${dayNames()[i]}">${d}</button>`).join('')}</div>`;
+function prepTime(recipe){
+ return tr(`${recipe.active}′ ενεργά · ${recipe.time}′ συνολικά`,`${recipe.active} min active · ${recipe.time} min total`)+
+  (recipe.items.chickpeas?tr(' + μούλιασμα',' + soaking'):'');
+}
 function mealList(d, weekly=false){
  const selectedDay=weekly?day:todayIndex();
  if(!d.plan)return `<p class="muted">${tr('Τα γεύματα εμφανίζονται εδώ όταν υπάρχει διαθέσιμο πλάνο.','Meals appear here when a personalized plan is available.')}</p>${link(tr('Βιβλιοθήκη συνταγών','Recipe library'),'meals')}`;
@@ -135,12 +139,14 @@ function mealList(d, weekly=false){
  const totals=weekly?dayNutrition(selected,d.book):null;
  return `${weekly?chooser():''}${selected.map((m,i)=>{
   const r=d.book.find(x=>x.id===m.id);
-  const leftover=selectedDay>0&&d.plan[selectedDay-1][i].id===m.id&&d.p.batch&&[1,2].includes(i);
+  const pairPrep=d.p.batch?pairedPortions(d.plan,selectedDay,i,d.book):null;
   const id=`data-slot="${i}" data-day-index="${selectedDay}"`;
   return `<article class="meal-row ${weekly?'':'today-meal'}"><div class="meal-icon">${icon(['sun','fork','moon','leaf'][i])}</div>
-    <div><span class="meal-caption">${names()[i]}${leftover?tr(' · προετοιμασία από πριν',' · batch prep'):''}</span>
+    <div><span class="meal-caption">${names()[i]}</span>
       <h3><button type="button" class="recipe-title" data-action="recipe" ${id}>${esc(pair(r.title))}</button></h3>
-      ${weekly?`<p class="muted small">${r.time} ${tr('λεπτά','min')}${r.items.chickpeas?tr(' + μούλιασμα',' + soaking'):''}</p>`:''}
+      ${weekly?`<p class="muted small">${prepTime(r)}</p>`:''}
+      ${pairPrep?`<details class="prep-pair"><summary>${tr('Μαγείρεψε μαζί','Cook together')} · ${days()[pairPrep.first]} + ${days()[pairPrep.first+1]}</summary>
+       <p>${names()[i]} · ${tr('Υλικά για τις δύο μερίδες','Ingredients for both portions')}</p><ul>${pairPrep.items.map(([id,g])=>`<li>${esc(pair(foods[id].name))} · ${fmt(g)} g</li>`).join('')}</ul></details>`:''}
     </div>
     <div class="meal-meta">${weekly?`<small>${fmt(nutrients(m,d.book)[0])} kcal</small>`:''}
       ${btn(tr('Αλλαγή','Swap'),'swap',id+` aria-label="${esc(tr('Αλλαγή γεύματος','Swap meal')+' · '+names()[i])}"`,'compact')}
@@ -151,8 +157,11 @@ function mealList(d, weekly=false){
 function costPanel(d){
  const {b,p,plan}=d;
  if(!plan)return `<p class="muted">${tr('Το κόστος εμφανίζεται όταν υπάρχει μενού.','Costs appear when a menu is available.')}</p>`;
- return `<div class="checkout-total"><span>${checkoutLabel(b)}</span><strong>${priceTag(b)}</strong></div>
- <p class="small muted">${esc(basketMode(d))} · ${b.cashKnown}/${b.needed} ${tr('είδη με τιμή','items priced')}${p.budget!==null?` · ${tr('Όριο','Budget')} ${eur(p.budget)}`:''}</p>
+ const delta=budgetDifference(b,p.budget);
+ return `<div class="cost-pair"><div class="checkout-total"><span>${checkoutLabel(b)}</span><strong>${priceTag(b)}</strong></div>
+ ${p.budget===null?'':`<div class="checkout-total"><span>${tr('Εβδομαδιαίος προϋπολογισμός','Weekly budget')}</span><strong>${eur(p.budget)}</strong></div>`}</div>
+ ${delta===null?'':`<p class="budget-difference">${delta>0?tr(`${eur(delta)} πάνω από τον στόχο σου`,`${eur(delta)} over your budget`):delta===0?tr('Στον στόχο σου','On budget'):tr(`${eur(-delta)} κάτω από τον στόχο σου`,`${eur(-delta)} below your budget`)}${b.complete?'':tr(' μόνο για τα είδη με τιμή',' for priced items alone')}</p>`}
+ <p class="small muted">${esc(basketMode(d))} · ${b.cashKnown}/${b.needed} ${tr('είδη με τιμή','items priced')}</p>
  ${b.stale?`<p class="small price-warning">${tr('Παλαιές τιμές ή προσφορές προς έλεγχο.','Old prices or promotions to check.')}</p>`:''}`;
 }
 const todayIndex=()=>(new Date().getDay()+6)%7;
@@ -215,9 +224,9 @@ function profilePage(d){
  </div></section>
  <section class="card">${head(tr('Διατροφή & αγορές','Food & groceries'))}<div class="fields">
  ${field(tr('Προτίμηση διατροφής','Eating preference'),sel('diet',p.diet,[['any',tr('Όλα τα γεύματα','All meals')],['veg',tr('Χορτοφαγικά','Vegetarian')]]))}
- ${field(tr('Προϋπολογισμός ανά εβδομάδα (€)','Weekly budget (€)'),num('budget',p.budget,'min="0" step="0.01"'))}
- ${field(tr('Ενεργός χρόνος μαγειρέματος (λεπτά)','Active prep time (minutes)'),num('cook',p.cook,'min="5" max="240"'),tr('Ο συνολικός χρόνος με αναμονή αναφέρεται στη συνταγή.','Recipes also show total time including unattended cooking.'))}
- </div><div class="field-note">${check('batch',tr('Προετοιμασία φαγητού για δύο ημέρες','Batch prep for two days'),p.batch)}<h3 class="field-note">${tr('Αλλεργιογόνα προς αποκλεισμό','Allergens to exclude')}</h3><div class="checks">${allergens().map(([code,label])=>check('allergens',label,p.allergens.includes(code),code)).join('')}</div>${check('otherAllergy',tr('Άλλη αλλεργία ή ανάγκη που δεν εμφανίζεται','Another allergy or requirement not listed'),p.otherAllergy)}
+ ${field(tr('Προϋπολογισμός ανά εβδομάδα (€)','Weekly budget (€)'),num('budget',p.budget,'min="0" step="0.01"'),tr('Στόχος για τα ψώνια της εβδομάδας. Αν το καλάθι κοστίζει περισσότερο, θα δεις τυχόν οικονομικότερη αλλαγή.','Your target for weekly groceries. If the basket costs more, available lower-cost swaps appear at checkout.'))}
+ ${field(tr('Χρόνος προετοιμασίας ανά γεύμα','Prep time per meal'),num('cook',p.cook,'min="5" max="240"'),tr('Λεπτά που ασχολείσαι με το φαγητό ανά γεύμα. Ο χρόνος αναμονής εμφανίζεται χωριστά στη συνταγή.','Minutes you spend preparing each meal. The recipe shows waiting time separately.'))}
+ </div><div class="field-note">${check('batch',tr('Μαγείρεμα για σήμερα και αύριο','Cook for today and tomorrow'),p.batch)}<p class="small muted">${tr('Το μενού μπορεί να επαναλάβει μεσημεριανό ή βραδινό δύο διαδοχικές ημέρες. Θα δεις πόσο να μαγειρέψεις και για τις δύο μερίδες.','Lunch or dinner may repeat on consecutive days. The menu shows how much to cook for both portions.')}</p><h3 class="field-note">${tr('Αλλεργιογόνα προς αποκλεισμό','Allergens to exclude')}</h3><div class="checks">${allergens().map(([code,label])=>check('allergens',label,p.allergens.includes(code),code)).join('')}</div>${check('otherAllergy',tr('Άλλη αλλεργία ή ανάγκη που δεν εμφανίζεται','Another allergy or requirement not listed'),p.otherAllergy)}
  <p class="small muted field-note">${tr('Έλεγξε τις ετικέτες για ίχνη και επιμόλυνση. Τα στοιχεία συνταγών αφορούν τα καταγεγραμμένα συστατικά.','Check package labels for traces and cross-contact. Recipe filters use listed ingredients.')}</p></div></section>
  </div><p id="form-error" role="alert" class="notice warn" tabindex="-1" hidden></p><div class="actions form-actions">
  <button class="button primary" type="submit">${icon('check')} ${tr('Δημιουργία πλάνου','Build my plan')}</button>
@@ -227,10 +236,17 @@ function profilePage(d){
 function mealPage(d){
  const library=d.book.filter(r=>(!librarySlot||r.type===librarySlot)&&(!showOnlySafe||(!d.p.otherAllergy&&safeRecipe(r,d.p))));
  return `${title(tr('Πλάνο διατροφής','Meal plan'),tr('Γεύματα, μερίδες και διατροφική ανάλυση.','Meals, portions, and nutrition details.'),d.plan?btn(tr('Εκτύπωση','Print'),'print','','','print'):'')}${eligibility(d)}
- <div class="page-grid"><section class="card">${head(tr('Εβδομαδιαίο μενού','Weekly menu'),d.plan?dayNames()[day]:'')}${mealList(d,true)}${d.plan?`<p class="small muted field-note">${tr('Οι μερίδες είναι για ένα άτομο. Αν το ίδιο γεύμα υπάρχει και την επόμενη ημέρα, άθροισε τις ποσότητες των δύο μερίδων πριν μαγειρέψεις.','Portions are for one person. When the same meal appears the next day, add the two portions together before cooking.')}</p>`:''}</section>
+ <div class="page-grid"><section class="card">${head(tr('Εβδομαδιαίο μενού','Weekly menu'),d.plan?dayNames()[day]:'')}${mealList(d,true)}</section>
  <section class="card">${head(tr('Βιβλιοθήκη συνταγών','Recipe library'),tr('Προβολή και αλλαγή συνταγών.','Reference portions and ingredient editing.'))}
  <div class="library-tools">${field(tr('Τύπος γεύματος','Meal type'),sel('library-slot',librarySlot,[['',tr('Όλα τα γεύματα','All meals')],...slots.map((slot,i)=>[slot,names()[i]])],'id="library-slot"'))}${btn(showOnlySafe?tr('Όλες οι συνταγές','Show all for reference'):tr('Με βάση το προφίλ','Filter by profile'),'toggle-library','','compact')}</div>
- ${library.length?library.map(r=>`<article class="meal-row"><div class="meal-icon">${icon('fork')}</div><div><h3>${esc(pair(r.title))}</h3><p class="small muted">${r.time} ${tr('λεπτά','min')}${safeRecipe(r,d.p)?'':tr(' · εκτός προτιμήσεων ή αλλεργιών',' · outside preferences or allergy filters')}</p></div>${btn(tr('Προβολή','View'),'browse',`data-id="${r.id}"`,'compact')}</article>`).join(''):`<p class="small muted field-note">${tr('Δεν υπάρχουν συμβατές συνταγές με το ενεργό φίλτρο.','No matching recipes under the current filter.')}</p>`}</section></div>${printable(d)}`;
+ ${library.length?library.map(r=>`<article class="meal-row"><div class="meal-icon">${icon('fork')}</div><div><h3>${esc(pair(r.title))}</h3><p class="small muted">${prepTime(r)}${safeRecipe(r,d.p)?'':tr(' · εκτός προτιμήσεων ή αλλεργιών',' · outside preferences or allergy filters')}</p></div>${btn(tr('Προβολή','View'),'browse',`data-id="${r.id}"`,'compact')}</article>`).join(''):`<p class="small muted field-note">${tr('Δεν υπάρχουν συμβατές συνταγές με το ενεργό φίλτρο.','No matching recipes under the current filter.')}</p>`}</section></div>${printable(d)}`;
+}
+function swapSummary(d,swap){
+ const after=Math.round((d.b.total+swap.delta)*100)/100;
+ const remaining=Math.round((after-d.p.budget)*100)/100;
+ const label=id=>esc(pair(d.book.find(r=>r.id===id).title));
+ return `${dayNames()[swap.day]} · ${names()[swap.slot]}<br>${label(d.plan[swap.day][swap.slot].id)} → ${label(swap.alternative.id)}<br>
+ ${tr('Εκτιμώμενη εξοικονόμηση','Estimated saving')} ${eur(-swap.delta)} · ${tr('Νέο ταμείο','New checkout')} ${eur(after)}${remaining>0?tr(` · ακόμη ${eur(remaining)} πάνω από τον στόχο`,` · still ${eur(remaining)} over budget`):''}`;
 }
 function groceryPage(d){
  const {b,plan}=d;
@@ -245,16 +261,18 @@ function groceryPage(d){
  return `${title(tr('Λίστα αγορών','Grocery list'),'',actions)}
  ${plan?`<section id="checkout-summary" class="card stack" tabindex="-1">
  <div class="checkout-header"><div>${costPanel(d)}</div>${field(tr('Καλάθι ανά κατάστημα','Basket by retailer'),storeControl)}</div>
+ ${suggestion?note(`<strong>${tr('Οικονομικότερη αλλαγή','Lower-cost swap')}</strong><p>${swapSummary(d,suggestion)}</p>${btn(tr('Δες την αλλαγή','Review swap'),'budget-swap','','compact')}`):
+ b.complete&&d.p.budget!==null&&b.total>d.p.budget?textNotice(tr('Δεν βρέθηκε συμβατή αλλαγή ενός γεύματος που μειώνει το ταμείο.','No compatible single-meal swap lowers this checkout estimate.')):''}
  ${missing.length?`<details class="notice warn">
  <summary>${tr('Χωρίς τιμή','Prices missing')} · ${missing.length}</summary>
  <p>${missing.map(row=>esc(pair(foods[row.id].name))).join(', ')}</p></details>`:''}
  <form id="pantry-form"><div class="grocery-tools">${btn(tr('Απόθεμα σπιτιού','Pantry stock'),'toggle-pantry',`aria-pressed="${showPantry}"`,'compact')}</div>
  <div class="grocery-list">${rows.map(rowMarkup).join('')}</div>
  <div class="actions form-actions"${showPantry?'':' hidden'}><button class="button primary" type="submit">${tr('Αποθήκευση αποθέματος','Save pantry')}</button></div></form>
- <details><summary>${tr('Αναλογικό κόστος υλικών','Value of ingredients used')}${b.ingredientKnown?` · ${eur(b.cost)}`:''}</summary>
- <p class="small">${tr('Αξία για την ποσότητα που χρησιμοποιούν οι συνταγές, μαζί με το απόθεμα. Το ταμείο υπολογίζει την ποσότητα που λείπει και τις ολόκληρες συσκευασίες.','Value of the quantity used in recipes, including pantry stock. Checkout uses the amount still needed and whole packs.')}</p>
+ <details><summary>${tr('Αξία των υλικών που χρησιμοποιείς','Value of ingredients used')}${b.ingredientKnown?` · ${eur(b.cost)}`:''}</summary>
+ <p class="small">${tr('Αξία για την ποσότητα που χρησιμοποιούν οι συνταγές, μαζί με το απόθεμα. Το ταμείο υπολογίζει την ποσότητα που λείπει και τις ολόκληρες συσκευασίες. Τα χύμα χρεώνονται με το βάρος αγοράς. Για 200 g από συσκευασία 500 g των 2 €, χρησιμοποιείς υλικά αξίας 0,80 €. Αν αγοράσεις τη συσκευασία, πληρώνεις 2 €.','Value of the quantity used in recipes, including pantry stock. Checkout uses the amount still needed and whole packs. Loose goods are priced by purchase weight. Using 200 g from a €2 pack of 500 g costs €0.80 in ingredients. Buying the pack costs €2.')}</p>
  <p class="small muted">${b.ingredientKnown}/${b.rows.length} ${tr('υλικά με τιμή','ingredients priced')}</p></details>
- ${suggestion?note(`<strong>${tr('Μια οικονομικότερη αλλαγή','A lower-cost swap')}</strong><p>${esc(dayNames()[suggestion.day])} · ${esc(pair(d.book.find(r=>r.id===suggestion.alternative.id).title))} · ${tr(`Εκτίμηση ${eur(-suggestion.delta)} λιγότερα`,`Estimated saving ${eur(-suggestion.delta)}`)}. ${sign(suggestion.diff[0])}${fmt(suggestion.diff[0])} kcal.</p>${btn(tr('Εφαρμογή αλλαγής','Apply swap'),'budget-swap','','compact')}`):''}
+
  </section>`:eligibility(d)}
  <details class="card field-note"><summary>${tr('Τοπικές τιμές','Local prices')}</summary>
  <div class="fields">${field(tr('Υλικό','Ingredient'),sel('price-food','lentils',Object.entries(foods).map(([id,f])=>[id,pair(f.name)]),'id="price-food"'))}<div class="actions">${btn(tr('Επεξεργασία τιμής','Edit price'),'price-current','','','edit')}</div></div>
@@ -353,7 +371,7 @@ function openDialog(titleText,body){
 function recipeDialog(entry,d,allowEdit=true){
  const r=d.book.find(x=>x.id===entry.id), n=nutrients(entry,d.book);
  const safe=safeRecipe(r,d.p)&&!d.p.otherAllergy;
- openDialog(pair(r.title),`<p class="muted">${tr('Μία μερίδα','One portion')} · ${r.time} ${tr('λεπτά συνολικά','min total')} · ${r.active} ${tr('λεπτά ενεργής προετοιμασίας','min active prep')}</p>
+ openDialog(pair(r.title),`<p class="muted">${tr('Μία μερίδα','One portion')} · ${prepTime(r)} · ${r.time-r.active}′ ${tr('αναμονή','waiting')}</p>
  ${safe?'':textNotice(tr('Η συνταγή εμφανίζεται για αναφορά. Έλεγξε τους αποκλεισμούς του προφίλ σου.','This recipe is shown for reference. Check your profile exclusions.'),true)}
  <details><summary>${tr('Διατροφική ανάλυση','Nutrition per portion')} · ${fmt(n[0])} kcal</summary><div class="checks">${n.map((v,i)=>`<span class="pill">${nutrientsName()[i]} ${fmt(v, i?1:0)} ${i?'g':'kcal'}</span>`).join('')}</div></details>
  <div class="table-wrap"><table><thead><tr><th>${tr('Υλικό','Ingredient')}</th><th>${tr('Βρώσιμη ποσότητα','Edible amount')}</th></tr></thead><tbody>${ingredients(entry,d.book).map(([id,g])=>`<tr><td>${source(foods[id].url,pair(foods[id].name))}<br><span class="small muted">${esc(pair(foods[id].state))}</span></td><td>${g} g</td></tr>`).join('')}</tbody></table></div>
@@ -376,7 +394,7 @@ function swapDialog(i,selectedDay,d){
   const delta=Math.round((newBasket.total-d.b.total)*100)/100;
   const energyDelta=n[0]-oldN[0];
   return `<div class="meal-row"><div class="meal-icon">${icon('fork')}</div><div><h3>${esc(pair(r.title))}</h3>
-   <span class="small muted">${r.time} ${tr('λεπτά','min')} · ${nSummary(n)}<br>${tr('Σύνολο ημέρας','Daily total')} ${sign(energyDelta)}${fmt(energyDelta)} kcal${d.b.complete&&newBasket.complete&&(!d.cfg.store||newBasket.stores.includes(d.cfg.store))?` · ${tr('ταμείο','checkout')} ${sign(delta)}${eur(delta)}`:''}</span></div>
+   <span class="small muted">${prepTime(r)} · ${nSummary(n)}<br>${tr('Σύνολο ημέρας','Daily total')} ${sign(energyDelta)}${fmt(energyDelta)} kcal${d.b.complete&&newBasket.complete&&(!d.cfg.store||newBasket.stores.includes(d.cfg.store))?` · ${tr('ταμείο','checkout')} ${sign(delta)}${eur(delta)}`:''}</span></div>
    ${btn(tr('Επιλογή','Choose'),'apply-swap',`data-id="${alt.id}" data-slot="${i}" data-day-index="${selectedDay}"`,'compact')}</div>`;
  }).join(''):textNotice(tr('Δεν υπάρχει άλλη συμβατή συνταγή για αυτό το γεύμα.','There is no other matching recipe for this meal.')));
 }
@@ -505,7 +523,11 @@ const actions={
   const candidate=optionsFor(d.plan,selectedDay,i,d.p,d.book).find(r=>r.id===el.dataset.id);
   if(candidate)applyPlan(d.plan.with(selectedDay,d.plan[selectedDay].with(i,candidate)),`[data-action="swap"][data-slot="${i}"]`);
  },
- 'budget-swap':(_el,d)=>{const candidate=budgetSwap(d.plan,d.p,d.cfg);if(candidate)applyPlan(candidate.next,'#checkout-summary');},
+ 'budget-swap':(_el,d)=>{
+  const candidate=budgetSwap(d.plan,d.p,d.cfg);
+  if(candidate) openDialog(tr('Επιβεβαίωση αλλαγής','Confirm meal swap'),`<p>${swapSummary(d,candidate)}</p>${btn(tr('Επιβεβαίωση','Confirm swap'),'confirm-budget','','primary')}`);
+ },
+ 'confirm-budget':(_el,d)=>{const candidate=budgetSwap(d.plan,d.p,d.cfg);if(candidate)applyPlan(candidate.next,'#checkout-summary');},
  price:el=>priceDialog(el.dataset.id),
  'price-current':()=>priceDialog(qs('#price-food').value),
  'price-missing':el=>setPrice(el.dataset.id,null),
