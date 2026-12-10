@@ -1,7 +1,6 @@
 import { foods } from './foods.mjs';
 import { prices } from './prices.mjs';
 import { recipes } from './recipes.mjs';
-export { exercise } from './workouts.mjs';
 
 export const dayMs = 86400000;
 export const slots = ['breakfast','lunch','dinner','snack'];
@@ -9,8 +8,8 @@ export const reasonOrder = ['age','pregnancy','ed','medical','target','underweig
 export const activity = { seated:1.2, light:1.375, moderate:1.55, active:1.725 };
 export const demo = {
  age:36,height:175,weight:87,coef:'female',goalMode:'lose',goal:5,timeMode:'weeks',weeks:16,date:'',
- activity:'light',diet:'any',allergens:[],otherAllergy:false, cook:20,budget:48,region:'Αττική',level:'beginner',
- venue:'home',equipment:'band',gymStrength:'none',gymCardio:[],minutes:20,limitation:'none',batch:true,pregnancy:false,ed:false,medical:false,
+ activity:'light',diet:'any',allergens:[],otherAllergy:false, cook:20,budget:48,region:'Αττική',
+ batch:true,pregnancy:false,ed:false,medical:false,
 };
 export function dayNumber(date) {
  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
@@ -48,7 +47,7 @@ export function estimate(p, today=localDate()) {
 }
 export function validate(p,today=localDate()) {
  const bad=[];
- for(const [key,min,max] of [['age',1,120],['height',100,250],['weight',30,350],['cook',5,240],['minutes',5,120]]) {
+ for(const [key,min,max] of [['age',1,120],['height',100,250],['weight',30,350],['cook',5,240]]) {
    if(!Number.isFinite(p[key])||p[key]<min||p[key]>max) bad.push(key);
  }
  if(p.budget!==null&&(!Number.isFinite(p.budget)||p.budget<0||p.budget>10000)) bad.push('budget');

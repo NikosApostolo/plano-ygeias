@@ -50,7 +50,7 @@ const pageMenu=()=>[
  ['grocery',tr('Αγορές','Groceries'),'bag'],
  ['progress',tr('Πρόοδος','Progress'),'trend'],['profile',tr('Προφίλ','Profile'),'user']
 ];
-const page=()=>['#print','#activity'].includes(location.hash)||pageMenu().some(([id])=>location.hash==='#'+id)?location.hash.slice(1):'dashboard';
+const page=()=>location.hash==='#print'||pageMenu().some(([id])=>location.hash==='#'+id)?location.hash.slice(1):'dashboard';
 const profile=()=>state.profile??demo;
 const planBook=()=>recipes.map(r=>state.edits[r.id]?{...r,...state.edits[r.id]}:r);
 let lastPlan, lastPlanKey;
@@ -173,14 +173,14 @@ function dashboard(d){
    tr(`Στόχος ${fmt(e.target,1)} kg`,`Goal: ${fmt(e.target,1)} kg`);
  const startLink=link(demoView?tr('Φτιάξε το πλάνο σου','Create your plan'):tr('Επεξεργασία στόχου','Edit goal'),'profile','primary');
  const print=plan&&!demoView?btn(tr('Εκτύπωση','Print'),'print','','','print'):'';
- return `<header class="planner-heading${demoView?' with-photo':''}">
+ return `<header class="planner-heading with-photo">
   <div><p class="planner-date">${esc(dateLabel())}</p>
    <h1>${demoView?tr('Η εβδομάδα στο τραπέζι','Your week at the table'):tr('Το πλάνο σου','Your meal plan')}</h1>
    <p class="planner-summary">${demoView?tr('Μεσογειακά γεύματα και λίστα αγορών για όλη την εβδομάδα.','Mediterranean meals and a grocery list for the week.'):
      `${esc(goal)}${e.start!==null&&!e.borderline?` · ${fmt(e.start)} kcal / ${tr('ημέρα','day')}`:''}`}</p>
    <div class="actions">${startLink}${print}</div>
   </div>
-  ${demoView?'<img src="./hero.webp" alt="" width="1250" height="833">':''}
+  <img src="./hero.webp" alt="" width="1250" height="833">
  </header>
  ${eligibility(d)}
  <div class="dashboard-grid">
@@ -199,7 +199,7 @@ const allergens=()=>[
  ['nuts',tr('Ξηροί καρποί','Tree nuts')],['fish',tr('Ψάρι','Fish')],['sesame',tr('Σουσάμι','Sesame')],['legumes',tr('Όσπρια','Legumes')]
 ];
 function profilePage(d){
- const p=state.profile??{...demo,age:'',height:'',weight:'',goal:'',coef:'',region:'',budget:null,activity:'seated',equipment:'none'};
+ const p=state.profile??{...demo,age:'',height:'',weight:'',goal:'',coef:'',region:'',budget:null,activity:'seated'};
  return `${title(tr('Προφίλ & στόχος','Profile & goal'),tr('Όσα χρειάζονται για να προσαρμοστεί το πλάνο σου.','Set your preferences and build your week.'),btn(tr('Φόρτωση δοκιμής','Load demo'),'demo'))}
  ${state.profile&&!state.isDemo&&d.e.mode==='loss'&&d.e.pace!==null?`<p class="muted">${tr(`Στόχος ${fmt(d.e.target,1)} kg σε ${fmt(d.e.weeks,1)} εβδομάδες`,`Goal ${fmt(d.e.target,1)} kg in ${fmt(d.e.weeks,1)} weeks`)} · ${fmt(d.e.pace,2)} kg/${tr('εβδομάδα','week')}</p>`:''}
  <form id="profile-form" novalidate><div class="page-grid">
@@ -220,7 +220,7 @@ function profilePage(d){
  </div><div class="field-note"><h3>${tr('Έλεγχος καταλληλότητας','Eligibility check')}</h3>
  ${check('pregnancy',tr('Εγκυμοσύνη ή θηλασμός','Pregnant or breastfeeding'),p.pregnancy)}
  ${check('ed',tr('Ιστορικό διατροφικής διαταραχής','History of an eating disorder'),p.ed)}
- ${check('medical',tr('Κατάσταση ή φάρμακο για το οποίο χρειάζομαι καθοδήγηση πριν αλλάξω διατροφή ή άσκηση','A condition or medication that requires guidance before changing diet or exercise'),p.medical)}
+ ${check('medical',tr('Κατάσταση ή φάρμακο για το οποίο χρειάζομαι καθοδήγηση πριν αλλάξω διατροφή','A condition or medication that requires guidance before changing diet'),p.medical)}
  </div></section>
  <section class="card">${head(tr('Διατροφή & αγορές','Food & groceries'))}<div class="fields">
  ${field(tr('Προτίμηση διατροφής','Eating preference'),sel('diet',p.diet,[['any',tr('Όλα τα γεύματα','All meals')],['veg',tr('Χορτοφαγικά','Vegetarian')]]))}
@@ -303,14 +303,6 @@ function rowMarkup(r){
   <label class="field pantry-input"${showPantry?'':' hidden'}><span>${pantryLabel}</span><input aria-label="${pantryLabel} · ${label}" type="number" min="0" max="100000" step="1" value="${r.available||''}" placeholder="0" name="pantry-${r.id}" data-pantry="${r.id}"></label>
  </article>`;
 }
-function activityPage(){
- return `${title(tr('Κίνηση στην καθημερινότητα','Everyday movement'))}
- <section class="card movement-guide">
- <p>${tr('Το περπάτημα, οι σκάλες και οι καθημερινές μετακινήσεις με τα πόδια είναι τρόποι να εντάξεις κίνηση στην ημέρα σου. Ξεκίνα με διάρκεια και ρυθμό που σου είναι άνετα και αύξησέ τα σταδιακά.','Walking, taking the stairs and getting around on foot are ways to move during the day. Start with a comfortable pace and duration, and build up gradually.')}</p>
- <p>${tr('Αν έχεις περιορισμό ή χρειάζεσαι καθοδήγηση για το τι σου ταιριάζει, συζήτησέ το με επαγγελματία υγείας.','If you have a limitation or need help choosing activities, speak with a health professional.')}</p>
- <p>${source('https://www.cdc.gov/physical-activity-basics/guidelines/adults.html',tr('Οδηγίες φυσικής δραστηριότητας του CDC','CDC physical activity guidelines'))}</p>
- </section>`;
-}
 function progressPage(d){
  const t=weightTrend(state.weights), sorted=Object.entries(state.weights).sort(([a],[b])=>b.localeCompare(a));
  const points=t.filter(x=>x.count>=2);
@@ -346,9 +338,7 @@ function render(focus=false){
  qs('.skip-link').textContent=tr('Μετάβαση στο περιεχόμενο','Skip to content');
  showStorageWarning();
  qs('#footer-note').textContent=tr('Οι καταχωρίσεις μένουν στη συσκευή σου.','Your entries stay on this device.');
- qs('#movement-link').textContent=tr('Καθημερινή κίνηση','Everyday movement');
- qs('#movement-link').setAttribute('aria-current',current==='activity'?'page':'false');
- qs('#main').innerHTML=({dashboard,profile:profilePage,meals:mealPage,grocery:groceryPage,activity:activityPage,progress:progressPage,print:printPage})[current](d);
+ qs('#main').innerHTML=({dashboard,profile:profilePage,meals:mealPage,grocery:groceryPage,progress:progressPage,print:printPage})[current](d);
  document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon);});
  if(current==='profile')updateGoalFields();
  if(focus){window.scrollTo(0,0);qs('#main').focus({preventScroll:true});}

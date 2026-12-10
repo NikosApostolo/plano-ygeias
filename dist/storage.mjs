@@ -49,12 +49,6 @@ function restoreProfile(value,today) {
  profile.region=string(profile.region,70);
  profile.budget??=null;
  profile.batch=profile.batch===true;
- profile.level=pick(profile.level,['beginner','some','regular'],'beginner');
- profile.venue=pick(profile.venue,['gym','home'],'home');
- profile.equipment=pick(profile.equipment,['none','band','weights'],'none');
- profile.gymStrength=pick(profile.gymStrength,['none','machines','weights'],'none');
- profile.gymCardio=selections(profile.gymCardio,['treadmill','bike','elliptical']);
- profile.limitation=pick(profile.limitation,['none','low','review'],'review');
  return validate(profile,today).length?null:profile;
 }
 
