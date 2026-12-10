@@ -318,3 +318,27 @@ test('nutrition and retail records cover ingredient IDs and preserve units and d
  assert.match(foods.chicken.state[1],/raw/);
  assert.match(foods.sardines.state[1],/drained/);
 });
+
+test('budget comparisons distinguish known overruns and uncertain savings', async()=>{
+ const {budgetDifference}=await import('../dist/engine.mjs');
+ const full={total:53,complete:true,stale:0};
+ assert.equal(budgetDifference(full,48),5);
+ assert.equal(budgetDifference({...full,complete:false},48),5);
+ assert.equal(budgetDifference({...full,complete:false},60),null);
+ assert.equal(budgetDifference({...full,stale:1},60),null);
+ assert.equal(budgetDifference(full,60),-7);
+ const p={...demo,budget:1}, plan=weekly(p), swap=budgetSwap(plan,p);
+ assert.ok(swap.delta<0);
+ assert.ok(budgetDifference(basket(swap.next),1)>0);
+});
+
+test('prep filters use hands-on minutes and paired portions sum rounded grams',async()=>{
+ const {recipesForSlot,pairedPortions}=await import('../dist/engine.mjs');
+ const slow=recipes.find(r=>r.time>r.active);
+ assert.ok(recipesForSlot({...demo,cook:slow.active},slow.type).includes(slow));
+ assert.ok(!recipesForSlot({...demo,cook:slow.active-1},slow.type).includes(slow));
+ const book=oneIngredient('lentils',101);
+ const plan=[[null,{id:'fixture',scale:.75}],[null,{id:'fixture',scale:1.15}]];
+ assert.deepEqual(pairedPortions(plan,1,1,book),{first:0,items:[['lentils',192]]});
+ assert.equal(pairedPortions(plan,0,0,book),null);
+});

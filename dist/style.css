@@ -219,3 +219,9 @@ dialog::backdrop{background:#1633279c}
  .checkout-header{grid-template-columns:1fr}
  .grocery-row{gap:8px;padding:12px}
 }
+.cost-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.cost-pair .checkout-total{display:grid;align-content:start;gap:3px}
+.cost-pair .checkout-total span,.prep-pair{font-size:.875rem}
+.budget-difference{font-weight:650}
+.prep-pair{margin-top:7px}
+.prep-pair ul{padding-inline-start:20px}

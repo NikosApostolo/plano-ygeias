@@ -65,6 +65,27 @@ export const safeRecipe=(r,p)=>Object.keys(r.items).every(id=>
   (p.diet!=='veg'||foods[id].vegetarian)&&!foods[id].allergens.some(x=>p.allergens.includes(x)));
 export const ingredients=(entry,book=recipes)=>Object.entries(book.find(x=>x.id===entry.id).items)
   .map(([id,g])=>[id,Math.max(1,Math.round(g*entry.scale))]);
+export function pairedPortions(plan,day,slot,book=recipes){
+ if(slot!==1&&slot!==2) return null;
+ for(let first=0;first+1<plan.length;first++){
+  const meal=plan[first][slot], next=plan[first+1][slot];
+  if(meal.id!==next.id) continue;
+  if(day===first||day===first+1){
+   const totals=new Map(ingredients(meal,book));
+   for(const [id,g] of ingredients(next,book)) totals.set(id,totals.get(id)+g);
+   return {first,items:[...totals]};
+  }
+  first++;
+ }
+ return null;
+}
+
+export function budgetDifference(basket,budget){
+ if(budget===null) return null;
+ const delta=(Math.round(basket.total*100)-Math.round(budget*100))/100;
+ if(delta<=0&&(!basket.complete||basket.stale)) return null;
+ return delta;
+}
 export const nutrients=(entry,book=recipes)=>ingredients(entry,book).reduce((total,[id,g])=>sum(total,foods[id].n.map(v=>v*g/100)),[0,0,0,0,0]);
 export const dayNutrition=(day,book=recipes)=>day.reduce((a,e)=>sum(a,nutrients(e,book)),[0,0,0,0,0]);
 const produceIds=new Set(['banana','apple','orange','carrot','tomato','cucumber','onion','greens','zucchini']);
