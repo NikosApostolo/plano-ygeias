@@ -136,8 +136,11 @@ export function makePlan(p, e, book=recipes) {
 }
 export const purchaseGrams=(id,g,listing)=>Math.ceil(g/(listing?.yield??foods[id].yield??1)-1e-9);
 export function priceOptions(id,overrides={},region='') {
- const stock=(prices[id]??[]).filter(x=>!x.region||!region||x.region.toLowerCase()===region.toLowerCase());
- return Object.hasOwn(overrides,id)?(overrides[id]?[overrides[id],...stock]:[]):stock;
+ const inRegion=entry=>!entry.region||entry.region.trim().toLowerCase()===region.trim().toLowerCase();
+ const stock=(prices[id]??[]).filter(inRegion);
+ if(!Object.hasOwn(overrides,id)) return stock;
+ const local=overrides[id];
+ return local?(inRegion(local)?[local,...stock]:stock):[];
 }
 export function purchase(need,entry){
  const count=entry.loose?null:Math.ceil(need/entry.pack);
@@ -145,21 +148,23 @@ export function purchase(need,entry){
    purchased:entry.loose?need:count*entry.pack};
 }
 export function basket(plan, {book=recipes, pantry={}, overrides={}, region='', store='', today=localDate()}={}) {
- const all={}; const picks=new Map();
+ const all={}; const listings=new Map();
  for(const day of plan??[]) for(const meal of day) for(const [id,g] of ingredients(meal,book)) all[id]=(all[id]||0)+g;
  for(const [id,g] of Object.entries(all)){
    const choices=priceOptions(id,overrides,region);
-   for(const e of choices) if(e.store) picks.set(e.store,(picks.get(e.store)||0)+1);
+   listings.set(id,choices);
    const entry=store?choices.find(x=>x.store===store):choices[0];
    const required=purchaseGrams(id,g,entry);
    const available=Math.max(0, Number(pantry[id])||0);
    const need=Math.max(0,required-available);
    const oldPrice=!!entry&&dayNumber(today)-dayNumber(entry.date)>14;
-   const unconfirmedPromo=!!entry?.promo&&!(dayNumber(entry.until)>=dayNumber(today));
-   const stale=oldPrice||unconfirmedPromo;
+   const expiry=dayNumber(entry?.until);
+   const expiredPromo=!!entry?.promo&&Number.isFinite(expiry)&&expiry<dayNumber(today);
+   const unconfirmedPromo=!!entry?.promo&&!Number.isFinite(expiry);
+   const stale=oldPrice||expiredPromo||unconfirmedPromo;
    const cost=entry?required/entry.pack*entry.price:null;
    const buy=entry?purchase(need,entry):{count:null,cash:need===0?0:null,purchased:0};
-   all[id]={id,g,required,available,need,entry,stale,oldPrice,unconfirmedPromo,cost,...buy,left:Math.max(0,available+buy.purchased-required)};
+   all[id]={id,g,required,available,need,entry,stale,oldPrice,expiredPromo,unconfirmedPromo,cost,...buy,left:Math.max(0,available+buy.purchased-required)};
  }
  const rows=Object.values(all);
  const needed=rows.filter(r=>r.need>0);
@@ -167,10 +172,22 @@ export function basket(plan, {book=recipes, pantry={}, overrides={}, region='', 
  const ingredientKnown=rows.filter(r=>r.cost!==null);
  const cost=ingredientKnown.reduce((v,r)=>v+r.cost,0);
  const checkout=cashKnown.reduce((v,r)=>v+r.cash,0);
+ const selectedStores=new Set([...listings.values()].flatMap(choices=>choices.map(entry=>entry.store)));
+ if(store) selectedStores.add(store);
+ const coverage=[...selectedStores].map(name=>{
+   let needed=0, priced=0;
+   for(const row of rows){
+     const listing=listings.get(row.id).find(entry=>entry.store===name);
+     if(purchaseGrams(row.id,row.g,listing)<=row.available) continue;
+     needed++;
+     if(listing) priced++;
+   }
+   return {name,needed,priced};
+ });
  return {rows,needed:needed.length,cashKnown:cashKnown.length,ingredientKnown:ingredientKnown.length,
    complete:needed.length===cashKnown.length,total:Math.round(checkout*100)/100,cost,
    stale:rows.filter(r=>r.stale).length,
-   stores:[...picks.keys()].filter(s=>needed.every(r=>priceOptions(r.id,overrides,region).some(x=>x.store===s)))};
+   coverage,stores:coverage.filter(x=>x.needed===x.priced).map(x=>x.name)};
 }
 export function optionsFor(plan, day, slot,p,book=recipes){
  const entry=plan[day][slot], current=nutrients(entry,book)[0];

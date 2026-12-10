@@ -60,12 +60,7 @@ const data=()=>{
  if(!state.plan&&planKey!==lastPlanKey){lastPlan=makePlan(p,e,book);lastPlanKey=planKey;}
  const plan=state.plan??lastPlan;
  const cfg={book,pantry:state.pantry,overrides:state.prices,region:p.region,store:state.store};
- let b=basket(plan,cfg);
- if(cfg.store&&!b.stores.includes(cfg.store)){
-   cfg.store='';
-   b=basket(plan,cfg);
- }
- return {p,e,plan,b,book,cfg};
+ return {p,e,plan,b:basket(plan,cfg),book,cfg};
 };
 const storageMessage=()=>storageWarning==='delete'
  ?tr('Η διαγραφή απέτυχε. Δοκίμασε ξανά ή καθάρισε τα δεδομένα του ιστοτόπου από τις ρυθμίσεις του browser.','Deletion failed. Try again or clear this site’s data in your browser settings.')
@@ -93,13 +88,15 @@ const note=(txt,warn=false)=>`<div class="notice${warn?' warn':''}">${txt}</div>
 const textNotice=(txt,warn=false)=>note(esc(txt),warn);
 const title=(name,sub='',actions='',eyebrow='')=>`<div class="intro"><div>${eyebrow?`<p class="eyebrow">${icon('calendar')} ${esc(eyebrow)}</p>`:''}<h1>${esc(name)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div>${actions?`<div class="actions">${actions}</div>`:''}</div>`;
 const head=(name,sub='',actions='')=>`<div class="section-head"><div><h2>${esc(name)}</h2>${sub?`<p class="muted small">${esc(sub)}</p>`:''}</div>${actions}</div>`;
-const stat=(label,value,sub,symbol)=>`<div class="stat"><div class="stat-icon">${icon(symbol)}</div><div><span class="label">${esc(label)}</span><strong>${esc(value)}</strong><p>${esc(sub)}</p></div></div>`;
 const priceTag=(b)=>b.needed===0?eur(0):b.cashKnown===0?'—':eur(b.total);
 const priceHint=b=>{
  const missing=b.needed-b.cashKnown;
  if(missing===0)return tr('Εκτίμηση','Estimate');
  return missing===1?tr('Λείπει 1 τιμή','1 price missing'):tr(`Λείπουν ${missing} τιμές`,`${missing} prices missing`);
 };
+const checkoutLabel=b=>b.complete?tr('Εκτίμηση στο ταμείο','Estimated checkout'):tr('Μερικό σύνολο','Partial total');
+const basketMode=d=>d.cfg.store?tr(`Καλάθι ανά κατάστημα · ${d.cfg.store}`,`Single-store basket · ${d.cfg.store}`):
+ tr('Μικτό καλάθι','Mixed-store basket');
 const nSummary=n=>`${fmt(n[0])} kcal · ${fmt(n[1],1)} g ${tr('πρωτεΐνης','protein')} · ${fmt(n[4],1)} g ${tr('ινών','fibre')}`;
 
 const reasons={
@@ -136,7 +133,7 @@ function mealList(d, weekly=false){
  if(!d.plan)return `<p class="muted">${tr('Τα γεύματα εμφανίζονται εδώ όταν υπάρχει διαθέσιμο πλάνο.','Meals appear here when a personalized plan is available.')}</p>${link(tr('Βιβλιοθήκη συνταγών','Recipe library'),'meals')}`;
  const selected=d.plan[selectedDay];
  const totals=weekly?dayNutrition(selected,d.book):null;
- return `${weekly?chooser():''}${totals?`<div class="checks meal-totals" aria-label="${tr('Σύνολο ημέρας','Daily totals')}">${totals.map((v,i)=>`<span class="pill">${nutrientsName()[i]} ${fmt(v,i?1:0)} ${i?'g':'kcal'}</span>`).join('')}</div>`:''}${selected.map((m,i)=>{
+ return `${weekly?chooser():''}${selected.map((m,i)=>{
   const r=d.book.find(x=>x.id===m.id);
   const leftover=selectedDay>0&&d.plan[selectedDay-1][i].id===m.id&&d.p.batch&&[1,2].includes(i);
   const id=`data-slot="${i}" data-day-index="${selectedDay}"`;
@@ -148,22 +145,15 @@ function mealList(d, weekly=false){
     <div class="meal-meta">${weekly?`<small>${fmt(nutrients(m,d.book)[0])} kcal</small>`:''}
       ${btn(tr('Αλλαγή','Swap'),'swap',id+` aria-label="${esc(tr('Αλλαγή γεύματος','Swap meal')+' · '+names()[i])}"`,'compact')}
     </div></article>`;
- }).join('')}`;
+ }).join('')}${totals?`<details class="meal-totals"><summary>${tr('Σύνολο ημέρας','Daily total')} · ${fmt(totals[0])} kcal</summary>
+ <p class="small">${totals.slice(1).map((v,i)=>`${nutrientsName()[i+1]} ${fmt(v,1)} g`).join(' · ')}</p></details>`:''}`;
 }
-function costPanel(d, showAmount=true){
+function costPanel(d){
  const {b,p,plan}=d;
  if(!plan)return `<p class="muted">${tr('Το κόστος εμφανίζεται όταν υπάρχει μενού.','Costs appear when a menu is available.')}</p>`;
- const budget=p.budget;
- const knownOver=budget!==null&&b.total>budget;
- const definitive=b.complete&&b.stale===0;
- const bar=budget>0?Math.min(100,b.total/budget*100):b.total>0?100:0;
- return `${showAmount?`<div class="cost-number">${priceTag(b)} ${budget!==null?`<span class="muted small">/ ${eur(budget)}</span>`:''}</div>`:
- budget!==null?`<p class="small muted">${tr('Προϋπολογισμός','Budget')} ${eur(budget)}</p>`:''}
- ${budget!==null?`<div class="cost-progress${knownOver?' over':''}" aria-hidden="true"><span style="width:${bar}%"></span></div>`:''}
- ${showAmount?`<p class="small muted">${b.complete?priceHint(b):tr('Μερικό σύνολο','Partial total')+' · '+priceHint(b)}</p>`:''}
- ${b.stale?`<p class="small muted">${tr('Περιλαμβάνει παλιές τιμές ή προσφορές προς έλεγχο.','Includes old prices or promotions that need checking.')}</p>`:''}
- ${budget!==null&&knownOver?`<p class="small">${tr(`Πάνω από το όριο κατά ${eur(b.total-budget)} με τις διαθέσιμες τιμές.`,`Over budget by ${eur(b.total-budget)} at the listed prices.`)}</p>`:
- budget!==null&&definitive?`<p class="small">${tr(`Απομένουν ${eur(budget-b.total)}.`,`${eur(budget-b.total)} left in the budget.`)}</p>`:''}`;
+ return `<div class="checkout-total"><span>${checkoutLabel(b)}</span><strong>${priceTag(b)}</strong></div>
+ <p class="small muted">${esc(basketMode(d))} · ${b.cashKnown}/${b.needed} ${tr('είδη με τιμή','items priced')}${p.budget!==null?` · ${tr('Όριο','Budget')} ${eur(p.budget)}`:''}</p>
+ ${b.stale?`<p class="small price-warning">${tr('Παλαιές τιμές ή προσφορές προς έλεγχο.','Old prices or promotions to check.')}</p>`:''}`;
 }
 const todayIndex=()=>(new Date().getDay()+6)%7;
 const dateLabel=()=>new Intl.DateTimeFormat(locale(),{weekday:'long',day:'numeric',month:'long'}).format(new Date());
@@ -243,46 +233,56 @@ function mealPage(d){
  ${library.length?library.map(r=>`<article class="meal-row"><div class="meal-icon">${icon('fork')}</div><div><h3>${esc(pair(r.title))}</h3><p class="small muted">${r.time} ${tr('λεπτά','min')}${safeRecipe(r,d.p)?'':tr(' · εκτός προτιμήσεων ή αλλεργιών',' · outside preferences or allergy filters')}</p></div>${btn(tr('Προβολή','View'),'browse',`data-id="${r.id}"`,'compact')}</article>`).join(''):`<p class="small muted field-note">${tr('Δεν υπάρχουν συμβατές συνταγές με το ενεργό φίλτρο.','No matching recipes under the current filter.')}</p>`}</section></div>${printable(d)}`;
 }
 function groceryPage(d){
- const b=d.b;
- const needed=d.plan;
- const storeControl=sel('store',d.cfg.store,[['',tr('Διαθέσιμες τιμές','Suggested listing prices')],...b.stores.map(s=>[s,s])], 'id="store-select"');
- const actions=needed?btn(tr('Εξαγωγή CSV','Export CSV'),'export','','','download')+btn(tr('Εκτύπωση','Print'),'print','','','print'):'';
- const suggestion=needed?budgetSwap(d.plan,d.p,d.cfg):null;
- return `${title(tr('Λίστα αγορών','Grocery list'),tr('Ποσότητες, διαθέσιμα υλικά στο σπίτι και τιμές στην Ελλάδα.','Quantities, pantry stock, and grocery prices in Greece.'),actions)}
- ${needed?`<section id="checkout-summary" class="card stack" tabindex="-1">${head(tr('Κόστος εβδομάδας','Weekly cost'),d.p.region||tr('Ελλάδα · ηλεκτρονικές τιμές','Greece · online prices'))}
- <div class="list-pair">${stat(tr('Κόστος υλικών','Value of ingredients used'),b.ingredientKnown?eur(b.cost):'—',`${b.ingredientKnown}/${b.rows.length} ${tr('υλικά με τιμή','ingredients priced')}`,'fork')}${stat(b.complete?tr('Εκτίμηση στο ταμείο','Estimated checkout'):tr('Μερικό σύνολο','Partial checkout'),priceTag(b),priceHint(b),'bag')}</div>
- ${costPanel(d,false)}
- <details${d.cfg.store?' open':''}><summary>${tr('Καταστήματα και τιμές','Retailers and prices')}</summary>
- ${field(tr('Τιμές ανά κατάστημα','Price view'),storeControl)}
- <p class="small muted">${d.cfg.store?esc(d.cfg.store):tr('Οι τιμές μπορεί να προέρχονται από διαφορετικά καταστήματα.','Prices may come from different retailers.')}</p></details>
- ${suggestion?note(`<strong>${tr('Μια οικονομικότερη αλλαγή','A lower-cost swap')}</strong><p>${esc(dayNames()[suggestion.day])} · ${esc(pair(d.book.find(r=>r.id===suggestion.alternative.id).title))} · <strong>${tr(`${eur(-suggestion.delta)} λιγότερα`,`Save ${eur(-suggestion.delta)}`)}${suggestion.partial?tr(' στο μερικό σύνολο',' on the priced subtotal'):tr(' στο ταμείο',' at checkout')}</strong>. ${sign(suggestion.diff[0])}${fmt(suggestion.diff[0])} kcal, ${sign(suggestion.diff[1])}${fmt(suggestion.diff[1],1)} g ${tr('πρωτεΐνης','protein')}, ${sign(suggestion.diff[4])}${fmt(suggestion.diff[4],1)} g ${tr('ινών','fibre')}.</p>${btn(tr('Εφαρμογή αλλαγής','Apply swap'),'budget-swap','','compact')}`):''}
- <form id="pantry-form"><div class="grocery-tools">${btn(tr('Απόθεμα σπιτιού','Pantry stock'),'toggle-pantry',`aria-pressed="${showPantry}"`,'compact')}</div><div class="grocery-list">${b.rows.map(rowMarkup).join('')}</div><div class="actions form-actions"${showPantry?'':' hidden'}><button class="button primary" type="submit">${tr('Αποθήκευση αποθέματος','Save pantry')}</button></div></form></section>`:eligibility(d)}`
- +`<details class="card field-note"><summary>${tr('Τοπικές τιμές','Local prices')}</summary>
+ const {b,plan}=d;
+ const storeControl=sel('store',d.cfg.store,[
+  ['',tr('Μικτό καλάθι · διαθέσιμες τιμές','Mixed basket · available prices')],
+  ...b.coverage.map(({name,priced,needed})=>[name,`${name} · ${priced}/${needed} ${tr('με τιμή','priced')}`]),
+ ],'id="store-select"');
+ const actions=plan?btn(tr('CSV','CSV'),'export','','','download')+btn(tr('Εκτύπωση','Print'),'print','','','print'):'';
+ const missing=b.rows.filter(row=>row.cash===null);
+ const rows=[...b.rows].sort((a,b)=>Number(b.need>0)-Number(a.need>0));
+ const suggestion=plan&&b.complete?budgetSwap(plan,d.p,d.cfg):null;
+ return `${title(tr('Λίστα αγορών','Grocery list'),'',actions)}
+ ${plan?`<section id="checkout-summary" class="card stack" tabindex="-1">
+ <div class="checkout-header"><div>${costPanel(d)}</div>${field(tr('Καλάθι ανά κατάστημα','Basket by retailer'),storeControl)}</div>
+ ${missing.length?`<details class="notice warn">
+ <summary>${tr('Χωρίς τιμή','Prices missing')} · ${missing.length}</summary>
+ <p>${missing.map(row=>esc(pair(foods[row.id].name))).join(', ')}</p></details>`:''}
+ <form id="pantry-form"><div class="grocery-tools">${btn(tr('Απόθεμα σπιτιού','Pantry stock'),'toggle-pantry',`aria-pressed="${showPantry}"`,'compact')}</div>
+ <div class="grocery-list">${rows.map(rowMarkup).join('')}</div>
+ <div class="actions form-actions"${showPantry?'':' hidden'}><button class="button primary" type="submit">${tr('Αποθήκευση αποθέματος','Save pantry')}</button></div></form>
+ <details><summary>${tr('Αναλογικό κόστος υλικών','Value of ingredients used')}${b.ingredientKnown?` · ${eur(b.cost)}`:''}</summary>
+ <p class="small">${tr('Αξία για την ποσότητα που χρησιμοποιούν οι συνταγές, μαζί με το απόθεμα. Το ταμείο υπολογίζει την ποσότητα που λείπει και τις ολόκληρες συσκευασίες.','Value of the quantity used in recipes, including pantry stock. Checkout uses the amount still needed and whole packs.')}</p>
+ <p class="small muted">${b.ingredientKnown}/${b.rows.length} ${tr('υλικά με τιμή','ingredients priced')}</p></details>
+ ${suggestion?note(`<strong>${tr('Μια οικονομικότερη αλλαγή','A lower-cost swap')}</strong><p>${esc(dayNames()[suggestion.day])} · ${esc(pair(d.book.find(r=>r.id===suggestion.alternative.id).title))} · ${tr(`Εκτίμηση ${eur(-suggestion.delta)} λιγότερα`,`Estimated saving ${eur(-suggestion.delta)}`)}. ${sign(suggestion.diff[0])}${fmt(suggestion.diff[0])} kcal.</p>${btn(tr('Εφαρμογή αλλαγής','Apply swap'),'budget-swap','','compact')}`):''}
+ </section>`:eligibility(d)}
+ <details class="card field-note"><summary>${tr('Τοπικές τιμές','Local prices')}</summary>
  <div class="fields">${field(tr('Υλικό','Ingredient'),sel('price-food','lentils',Object.entries(foods).map(([id,f])=>[id,pair(f.name)]),'id="price-food"'))}<div class="actions">${btn(tr('Επεξεργασία τιμής','Edit price'),'price-current','','','edit')}</div></div>
  </details>${printable(d)}`;
 }
 function rowMarkup(r){
- const entry=r.entry, name=pair(foods[r.id].name), label=esc(name);
+ const entry=r.entry, label=esc(pair(foods[r.id].name));
  const pack=entry?(entry.packLabel??`${fmt(entry.pack)} g`):'';
- const buy=r.need===0?tr('Δεν χρειάζεται','None needed'):entry?.loose?`${fmt(r.need)} g`:
- r.count!==null?`${r.count} × ${esc(pack)}`:`${fmt(r.need)} g`;
+ const buy=r.need===0?tr('Υπάρχει στο σπίτι','In the pantry'):r.count>0?`${r.count} × ${esc(pack)}`:`${fmt(r.need)} g`;
  const pantryLabel=tr('Στο σπίτι (g)','Pantry (g)');
+ const flags=[r.oldPrice&&tr('Παλιά τιμή','Old price'),r.expiredPromo&&tr('Ληγμένη προσφορά','Expired promotion'),
+  r.unconfirmedPromo&&tr('Ανεπιβεβαίωτη προσφορά','Unconfirmed promotion')].filter(Boolean).join(' · ');
  return `<article class="grocery-row" aria-label="${label}">
-   <div class="grocery-product">
-     <label class="check"><input type="checkbox" data-check="${r.id}" ${state.checked.includes(r.id)?'checked':''}><strong>${label}</strong></label>
-     ${entry?`<div class="grocery-source small muted">
-       <p>${esc(entry.store)}${entry.region?' · '+esc(entry.region):''} · ${eur(entry.price)} / ${esc(pack)} · ${eur(entry.price/entry.pack*1000)}/kg</p>
-       ${entry.product?`<p>${esc(entry.product)}${entry.approximate?' · '+tr('κατά προσέγγιση βάρος','approximate weight'):''}</p>`:''}
-       <p>${printDate(entry.date)}${entry.promo?' · '+tr('Προσφορά','Promotion'):''}${r.oldPrice?' · '+tr('Παλιά τιμή','Old price'):''}${r.unconfirmedPromo?' · '+tr('Ανεπιβεβαίωτη προσφορά','Unconfirmed promotion'):''}${entry.url?' · '+source(entry.url,tr('Πηγή','Source')):` · ${tr('Τοπική καταχώριση','Local entry')}`}</p>
-     </div>`:`<p class="small muted">${tr('Λείπει η τιμή','Price missing')}</p>`}
-     ${btn(tr('Αλλαγή τιμής','Edit price'),'price',`data-id="${r.id}"`,'compact')}
-   </div>
-   <div class="grocery-quantities">
-     <div><span class="field-label">${tr('Χρειάζεσαι','Required')}</span><strong>${fmt(r.required)} g</strong></div>
-     <label class="field"${showPantry?'':' hidden'}><span>${pantryLabel}</span><input aria-label="${pantryLabel} · ${label}" type="number" min="0" max="100000" step="1" value="${r.available||''}" placeholder="0" name="pantry-${r.id}" data-pantry="${r.id}"></label>
-     <div><span class="field-label">${tr('Για αγορά','To buy')}</span><span>${buy}</span><strong>${r.cash===null?'—':eur(r.cash)}</strong></div>
-     <div><span class="field-label">${tr('Περισσεύουν','Left over')}</span><strong>${fmt(r.left)} g</strong></div>
-   </div>
+  <div class="grocery-product">
+   <label class="check"><input type="checkbox" data-check="${r.id}" ${state.checked.includes(r.id)?'checked':''}><strong>${label}</strong></label>
+   ${flags?`<p class="small price-warning">${flags}</p>`:''}
+   ${entry?.terms?`<p class="small price-warning">${esc(pair(entry.terms))}</p>`:''}
+   <details class="grocery-source small"><summary>${tr('Ποσότητες και πηγή','Quantities and source')}</summary>
+    <p>${tr('Για τις συνταγές','For recipes')}: ${fmt(r.g)} g · ${tr('Βάρος όπως πωλείται','As-sold weight')}: ${fmt(r.required)} g</p>
+    ${entry?`<p>${esc(entry.store)}${entry.region?' · '+esc(entry.region):''} · ${eur(entry.price)} / ${esc(pack)} · ${eur(entry.price/entry.pack*1000)}/kg</p>
+     ${entry.product?`<p>${esc(entry.product)}${entry.approximate?' · '+tr('κατά προσέγγιση βάρος','approximate weight'):''}</p>`:''}
+     <p>${tr('Έλεγχος τιμής','Price checked')} ${printDate(entry.date)}${entry.until?` · ${tr('Λήξη προσφοράς','Offer ends')} ${printDate(entry.until)}`:''}
+      · ${entry.url?source(entry.url,tr('Πηγή','Source')):tr('Τοπική καταχώριση','Local entry')}</p>`:''}
+    ${btn(tr('Αλλαγή τιμής','Edit price'),'price',`data-id="${r.id}"`,'compact')}
+   </details>
+  </div>
+  <div class="grocery-buy"><span>${buy}</span><strong>${r.cash===null?tr('Λείπει τιμή','Price missing'):r.need>0?eur(r.cash):''}</strong></div>
+  <label class="field pantry-input"${showPantry?'':' hidden'}><span>${pantryLabel}</span><input aria-label="${pantryLabel} · ${label}" type="number" min="0" max="100000" step="1" value="${r.available||''}" placeholder="0" name="pantry-${r.id}" data-pantry="${r.id}"></label>
  </article>`;
 }
 function activityPage(){
@@ -310,7 +310,7 @@ function progressPage(d){
 function printable(d,preview=false){
  if(!d.plan)return '';
  const plan=d.plan.map((meals,i)=>`<section><h2>${dayNames()[i]} · ${esc(nSummary(dayNutrition(meals,d.book)))}</h2><ul>${meals.map((m,j)=>`<li><strong>${names()[j]} — ${esc(pair(d.book.find(x=>x.id===m.id).title))}</strong> (${fmt(nutrients(m,d.book)[0])} kcal). ${ingredients(m,d.book).map(([id,g])=>esc(pair(foods[id].name))+' '+g+' g').join(', ')}</li>`).join('')}</ul></section>`).join('');
- return `<article class="print-only${preview?' print-preview':''}"><h1>${tr('Πλάνο Υγείας · Εβδομαδιαίο πλάνο','Πλάνο Υγείας · Weekly plan')}</h1><p>${!state.profile||state.isDemo?tr('Δοκιμαστικό πλάνο','Demo plan'):tr('Προσωπικό πλάνο','Personal plan')}</p>${plan}<section><h2>${tr('Λίστα αγορών','Shopping list')} · ${priceTag(d.b)} (${priceHint(d.b)})</h2><ul>${d.b.rows.map(r=>`<li>${esc(pair(foods[r.id].name))} · ${r.count>0?`${r.count} × ${esc(r.entry.packLabel??fmt(r.entry.pack)+' g')}`:`${fmt(r.need)} g`} ${tr('για αγορά','to buy')} · ${r.cash===null?'—':eur(r.cash)}${r.stale?' *':''}</li>`).join('')}</ul>${d.b.stale?`<p>* ${tr('Παλιά ή μη επιβεβαιωμένη τιμή','Stale or unconfirmed price')}</p>`:''}</section></article>`;
+ return `<article class="print-only${preview?' print-preview':''}"><h1>${tr('Πλάνο Υγείας · Εβδομαδιαίο πλάνο','Πλάνο Υγείας · Weekly plan')}</h1><p>${!state.profile||state.isDemo?tr('Δοκιμαστικό πλάνο','Demo plan'):tr('Προσωπικό πλάνο','Personal plan')}</p>${plan}<section><h2>${tr('Λίστα αγορών','Shopping list')} · ${priceTag(d.b)} (${checkoutLabel(d.b)} · ${priceHint(d.b)})</h2><p>${esc(basketMode(d))}</p><ul>${d.b.rows.map(r=>`<li>${esc(pair(foods[r.id].name))} · ${r.count>0?`${r.count} × ${esc(r.entry.packLabel??fmt(r.entry.pack)+' g')}`:`${fmt(r.need)} g`} ${tr('για αγορά','to buy')} · ${r.cash===null?'—':eur(r.cash)}${r.stale?' *':''}</li>`).join('')}</ul>${d.b.stale?`<p>* ${tr('Παλιά ή μη επιβεβαιωμένη τιμή','Stale or unconfirmed price')}</p>`:''}</section></article>`;
 }
 function printPage(d){
  return `${title(tr('Προεπισκόπηση εκτύπωσης','Print preview'),'',link(tr('Επιστροφή','Back'),printFrom)+
@@ -355,7 +355,7 @@ function recipeDialog(entry,d,allowEdit=true){
  const safe=safeRecipe(r,d.p)&&!d.p.otherAllergy;
  openDialog(pair(r.title),`<p class="muted">${tr('Μία μερίδα','One portion')} · ${r.time} ${tr('λεπτά συνολικά','min total')} · ${r.active} ${tr('λεπτά ενεργής προετοιμασίας','min active prep')}</p>
  ${safe?'':textNotice(tr('Η συνταγή εμφανίζεται για αναφορά. Έλεγξε τους αποκλεισμούς του προφίλ σου.','This recipe is shown for reference. Check your profile exclusions.'),true)}
- <div class="checks">${n.map((v,i)=>`<span class="pill">${nutrientsName()[i]} ${fmt(v, i?1:0)} ${i?'g':'kcal'}</span>`).join('')}</div>
+ <details><summary>${tr('Διατροφική ανάλυση','Nutrition per portion')} · ${fmt(n[0])} kcal</summary><div class="checks">${n.map((v,i)=>`<span class="pill">${nutrientsName()[i]} ${fmt(v, i?1:0)} ${i?'g':'kcal'}</span>`).join('')}</div></details>
  <div class="table-wrap"><table><thead><tr><th>${tr('Υλικό','Ingredient')}</th><th>${tr('Βρώσιμη ποσότητα','Edible amount')}</th></tr></thead><tbody>${ingredients(entry,d.book).map(([id,g])=>`<tr><td>${source(foods[id].url,pair(foods[id].name))}<br><span class="small muted">${esc(pair(foods[id].state))}</span></td><td>${g} g</td></tr>`).join('')}</tbody></table></div>
  <h3 class="field-note">${tr('Προετοιμασία','Preparation')}</h3><p>${esc(pair(r.steps))}</p>
  ${r.items.lemon?`<p class="small muted">${tr('Το λεμόνι μετριέται χωρίς φλούδα ή κουκούτσια. Λιώσε τη σάρκα για το ντρέσινγκ.','Weigh lemon flesh without peel or seeds. Mash the flesh into the dressing.')}</p>`:''}
@@ -438,7 +438,7 @@ function setPrice(id,value){
  dialog.close();
  render();
  const rowButton=qs(`[data-action="price"][data-id="${id}"]`);
- if(rowButton) rowButton.focus();
+ if(rowButton){rowButton.closest('details').open=true;rowButton.focus();}
  else {
   const button=qs('[data-action="price-current"]');
   button.closest('details').open=true;
@@ -545,7 +545,6 @@ document.addEventListener('change',e=>{
   save();
   render();
   const select=qs('#store-select');
-  select.closest('details').open=true;
   select.focus();
  }
  if(el.dataset.check){

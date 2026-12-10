@@ -175,7 +175,10 @@ test('Price age and promotion status have separate flags', () => {
  assert.equal(get({...dryLentils,date:'2026-11-09'}).oldPrice,true);
  assert.equal(get({...dryLentils,date:'2026-11-10'}).oldPrice,false);
  assert.equal(get({...dryLentils,promo:true}).unconfirmedPromo,true);
- assert.equal(get({...dryLentils,promo:true,until:'2026-11-23'}).unconfirmedPromo,true);
+ const expired=get({...dryLentils,promo:true,until:'2026-11-23'});
+ assert.equal(expired.expiredPromo,true);
+ assert.equal(expired.unconfirmedPromo,false);
+ assert.equal(expired.stale,true);
  assert.equal(get({...dryLentils,promo:true,until:date}).unconfirmedPromo,false);
 });
 
@@ -256,4 +259,62 @@ test('the expanded bilingual catalog surfaces every new recipe in a plan or comp
   }
  }
  assert.deepEqual(expanded.filter(r=>!available.has(r.id)),[]);
+});
+
+test('retailer coverage keeps a partial basket separate from mixed prices', () => {
+ const book=[{id:'fixture',items:{lentils:250,apple:300}}];
+ const config={book,today:date,pantry:{lentils:50,apple:100}};
+ const mixed=basket(fixturePlan,config);
+ assert.deepEqual(mixed.coverage,[
+  {name:'Σκλαβενίτης',needed:2,priced:2},{name:'Μασούτης',needed:2,priced:1},
+ ]);
+ assert.equal(mixed.complete,true);
+ // 200 g dry lentils need one 500 g pack (€1.20), while 300 edible g
+ // of apple require 334 g as sold. The pantry leaves 234 g at €2.20/kg.
+ assert.equal(mixed.total,1.71);
+ assert.ok(Math.abs(mixed.cost-(250/500*1.20+334/1000*2.20))<1e-10);
+ const partial=basket(fixturePlan,{...config,store:'Μασούτης'});
+ assert.equal(partial.complete,false);
+ assert.equal(partial.total,.89);
+ assert.deepEqual(partial.rows.filter(r=>r.cash===null).map(r=>r.id),['apple']);
+ const covered=basket(fixturePlan,{...config,store:'Μασούτης',pantry:{apple:334}});
+ assert.equal(covered.complete,true);
+ assert.equal(covered.total,.89);
+});
+
+test('coverage uses the selected listing yield and excludes a regional price elsewhere', () => {
+ const book=oneIngredient('sardines',70);
+ const regional={...dryLentils,store:'Local fixture',region:'Αττική',pack:100,price:2,yield:.5};
+ const config={book,today:date,pantry:{sardines:100},overrides:{sardines:regional}};
+ const matching=basket(fixturePlan,{...config,region:' αττική '});
+ assert.deepEqual(matching.coverage,[
+  {name:'Local fixture',needed:1,priced:1},{name:'Σκλαβενίτης',needed:0,priced:0},
+ ]);
+ assert.equal(matching.rows[0].need,40);
+ assert.equal(matching.total,2);
+ for(const region of ['', 'Κρήτη']){
+  const elsewhere=basket(fixturePlan,{...config,region});
+  assert.equal(elsewhere.rows[0].entry.store,'Σκλαβενίτης');
+  assert.equal(elsewhere.rows[0].need,0);
+ }
+});
+
+test('nutrition and retail records cover ingredient IDs and preserve units and dates', () => {
+ for(const [id,food] of Object.entries(foods)){
+  assert.ok(Number.isInteger(food.fdc));
+  assert.equal(food.state.length,2);
+  assert.ok(food.state.every(Boolean));
+  assert.equal(food.n.length,5);
+  assert.ok(food.n.every(value=>Number.isFinite(value)&&value>=0));
+  assert.ok((food.yield??1)>0&&(food.yield??1)<=1);
+  for(const entry of prices[id]){
+   assert.ok(entry.pack>0&&entry.price>=0);
+   assert.match(entry.date,/^\d{4}-\d{2}-\d{2}$/);
+   assert.equal(new URL(entry.url).protocol,'https:');
+  }
+ }
+ for(const recipe of recipes) assert.ok(Object.keys(recipe.items).every(id=>Object.hasOwn(foods,id)));
+ assert.match(foods.lentils.state[1],/dry/);
+ assert.match(foods.chicken.state[1],/raw/);
+ assert.match(foods.sardines.state[1],/drained/);
 });
