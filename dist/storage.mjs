@@ -1,3 +1,4 @@
+import { preferences } from './movement.mjs';
 import { foods } from './foods.mjs';
 import { recipes } from './recipes.mjs';
 import { activity, dayNumber, demo, dayNutrition, estimate, localDate, recipesForSlot, slots, validate } from './engine.mjs';
@@ -49,6 +50,7 @@ function restoreProfile(value,today) {
  profile.region=string(profile.region,70);
  profile.budget??=null;
  profile.batch=profile.batch===true;
+ Object.assign(profile,preferences(value));
  return validate(profile,today).length?null:profile;
 }
 
