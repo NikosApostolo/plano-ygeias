@@ -252,3 +252,28 @@ dialog::backdrop{background:#1633279c}
 .movement dt{font-weight:650}
 .movement dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:480px){.movement dl div{grid-template-columns:1fr;gap:.2rem}}
+
+.today-overview{display:flex;align-items:center;gap:1.2rem;margin:0 0 1.1rem;padding:1rem 1.2rem;border:1px solid var(--line);border-radius:16px;background:#fffdf6}
+.today-overview div+div{border-left:1px solid var(--line);padding-left:1.2rem}
+.today-overview dt{font-size:.875rem;color:#596454}
+.today-overview dd{margin:.25rem 0 0;font-weight:600;line-height:1.4}
+.today-overview div:first-child{flex:none}
+.today-overview div:first-child dd{font-size:1.35rem}
+.today-overview a{color:#174c3d;text-underline-offset:.2em}
+.movement dl [aria-current=date]{background:#e8f0df;padding-inline:.6rem;font-weight:600}
+#profile-form label[hidden]{display:none}
+@media(min-width:901px){
+ .today-overview:not(:has(div+div)){display:none}
+ .today-overview:has(div+div) div:first-child{display:none}
+ .today-overview div+div{border:0;padding:0}
+ .today-overview div+div dt,.today-overview div+div dd{display:inline;margin-right:.6rem}
+}
+@media(max-width:600px){
+ .today-overview{display:grid;grid-template-columns: minmax(0, .9fr) minmax(0,1.3fr);gap:.65rem;padding:.8rem}
+ .today-overview div+div{padding-left:.65rem;font-size:.9rem}
+ .today-overview dt{font-size:.8rem}
+ .today-overview div:first-child dd{font-size:1.14rem}
+ .planner-heading>div{padding:14px}
+ .planner-heading.with-photo{grid-template-columns:1.9fr 1fr}
+ .planner-heading h1{font-size:clamp(1.45rem,6.6vw,2rem)}
+}

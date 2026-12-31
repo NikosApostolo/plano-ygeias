@@ -163,7 +163,7 @@ function costPanel(d){
  ${p.budget===null?'':`<div class="checkout-total"><span>${tr('Εβδομαδιαίος προϋπολογισμός','Weekly budget')}</span><strong>${eur(p.budget)}</strong></div>`}</div>
  ${delta===null?'':`<p class="budget-difference">${delta>0?tr(`${eur(delta)} πάνω από τον στόχο σου`,`${eur(delta)} over your budget`):delta===0?tr('Στον στόχο σου','On budget'):tr(`${eur(-delta)} κάτω από τον στόχο σου`,`${eur(-delta)} below your budget`)}${b.complete?'':tr(' μόνο για τα είδη με τιμή',' for priced items alone')}</p>`}
  <p class="small muted">${esc(basketMode(d))} · ${b.cashKnown}/${b.needed} ${tr('είδη με τιμή','items priced')}</p>
- ${b.stale?`<p class="small price-warning">${tr('Παλαιές τιμές ή προσφορές προς έλεγχο.','Old prices or promotions to check.')}</p>`:''}`;
+ ${b.stale?`<p class="small price-warning">${tr('Έλεγξε τις τιμές πριν ψωνίσεις. Ορισμένες προσφορές μπορεί να έχουν λήξει.','Check prices before shopping. Some offers may have expired.')}</p>`:''}`;
 }
 const todayIndex=()=>(new Date().getDay()+6)%7;
 const dateLabel=()=>new Intl.DateTimeFormat(locale(),{weekday:'long',day:'numeric',month:'long'}).format(new Date());
@@ -172,32 +172,45 @@ function activityCard(d){
  if(p.place==='off')return '';
  const week=movementWeek(p,d.e,lang);
  const title=tr('Κίνηση μέσα στην εβδομάδα','Movement this week');
- const days=tr(['Δευτέρα','Τρίτη','Τετάρτη','Πέμπτη','Παρασκευή','Σάββατο','Κυριακή'],['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']);
+ const days=dayNames();
  if(!week.length)return note(tr('Για εξατομικευμένη άσκηση ζήτησε καθοδήγηση από επαγγελματία υγείας.','Ask a health professional for advice before choosing activities.'));
- return `<section class="card movement"><h2>${title}</h2>
+ return `<section id="week-movement" class="card movement"><h2>${title}</h2>
  <p>${tr('Ενδεικτικό πρόγραμμα · έως','Sample routine · up to')} ${p.duration} ${tr('λεπτά ανά προπόνηση, μαζί με προθέρμανση και διαλείμματα.','minutes per session, including warm-up and breaks.')}</p>
- <dl>${week.map((session,i)=>`<div><dt>${days[i]}</dt><dd>${session}</dd></div>`).join('')}</dl>
+ <dl>${week.map((session,i)=>`<div${i===todayIndex()?' aria-current="date"':''}><dt>${days[i]}</dt><dd>${session}</dd></div>`).join('')}</dl>
  <p class="small muted">${tr('Ξεκίνα ήπια, ξεκουράσου όσο χρειάζεσαι και σταμάτα αν νιώσεις πόνο ή ζάλη. Το πρόγραμμα δεν αλλάζει τις μερίδες σου.','Start gently, rest as needed and stop if you feel pain or dizziness. This routine does not change meal portions.')}</p></section>`;
+}
+function todayOverview(d){
+ if(!d.plan)return '';
+ const {b,p,e}=d;
+ const week=movementWeek(p,e,lang);
+ const cost=b.complete?tr('Εκτίμηση εβδομάδας','Estimated weekly cost'):tr('Μόνο είδη με τιμή','Priced items only');
+ const label=tr('Σημερινή άσκηση','Today’s exercise');
+ const exercise=week.length
+  ? `<div><dt>${label}</dt><dd>${esc(week[todayIndex()])}</dd></div>`
+  : preferences(p).place==='off'
+    ? `<div><dt>${tr('Προαιρετική άσκηση','Optional exercise')}</dt><dd><a href="#profile">${tr('Επίλεξε σπίτι ή γυμναστήριο στο προφίλ','Choose home or gym in your profile')}</a></dd></div>` : '';
+ return `<dl class="today-overview"><div><dt>${cost}</dt><dd><a href="#grocery">${priceTag(b)}</a></dd></div>${exercise}</dl>`;
 }
 function dashboard(d){
  const {e,plan}=d;
  const demoView=!state.profile||state.isDemo;
  const goal=e.mode==='maintain'?tr('Συντήρηση βάρους','Weight maintenance'):
    tr(`Στόχος ${fmt(e.target,1)} kg`,`Goal: ${fmt(e.target,1)} kg`);
- const startLink=link(demoView?tr('Φτιάξε το πλάνο σου','Create your plan'):tr('Επεξεργασία στόχου','Edit goal'),'profile','primary');
+ const startLink=link(demoView?tr('Φτιάξε το πλάνο σου','Create your plan'):tr('Αλλαγή προφίλ','Edit profile'),'profile','primary');
  const print=plan&&!demoView?btn(tr('Εκτύπωση','Print'),'print','','','print'):'';
  return `<header class="planner-heading with-photo">
   <div><p class="planner-date">${esc(dateLabel())}</p>
-   <h1>${demoView?tr('Η εβδομάδα στο τραπέζι','Your week at the table'):tr('Το πλάνο σου','Your meal plan')}</h1>
-   <p class="planner-summary">${demoView?tr('Μεσογειακά γεύματα και λίστα αγορών για όλη την εβδομάδα.','Mediterranean meals and a grocery list for the week.'):
+   <h1>${demoView?tr('Το μενού της εβδομάδας','Your weekly menu'):tr('Το πλάνο σου','Your meal plan')}</h1>
+   <p class="planner-summary">${demoView?tr('Δες ένα παράδειγμα για 7 ημέρες. Φτιάξε το δικό σου μενού και τη λίστα αγορών σου.','Explore a sample week, then create your own menu and shopping list.'):
      `${esc(goal)}${e.start!==null&&!e.borderline?` · ${fmt(e.start)} kcal / ${tr('ημέρα','day')}`:''}`}</p>
    <div class="actions">${startLink}${print}</div>
   </div>
   <img src="./hero.webp" alt="" width="1250" height="833">
  </header>
  ${eligibility(d)}
+ ${todayOverview(d)}
  <div class="dashboard-grid">
-   <section class="card">${head(demoView?tr('Σημερινά γεύματα · δοκιμή','Today’s meals · demo'):tr('Σημερινά γεύματα','Today’s meals'),'',link(tr('Εβδομάδα','Full week'),'meals','compact'))}${mealList(d)}</section>
+   <section class="card">${head(demoView?tr('Γεύματα ημέρας · δείγμα','Today’s meals · demo'):tr('Σημερινά γεύματα','Today’s meals'),'',link(tr('Εβδομάδα','Full week'),'meals','compact'))}${mealList(d)}</section>
    <section class="card">${head(tr('Αγορές εβδομάδας','Weekly groceries'),'',link(tr('Λίστα','List'),'grocery','compact'))}${costPanel(d)}</section>
  </div>
  ${activityCard(d)}
@@ -223,7 +236,7 @@ function activityFields(profile){
 }
 function profilePage(d){
  const p=state.profile??{...demo,age:'',height:'',weight:'',goal:'',coef:'',region:'',budget:null,activity:'seated'};
- return `${title(tr('Προφίλ & στόχος','Profile & goal'),tr('Όσα χρειάζονται για να προσαρμοστεί το πλάνο σου.','Set your preferences and build your week.'),btn(tr('Φόρτωση δοκιμής','Load demo'),'demo'))}
+ return `${title(tr('Προφίλ & στόχος','Profile & goal'),tr('Συμπλήρωσε τα στοιχεία σου και διάλεξε τι τρως. Η άσκηση είναι προαιρετική.','Start with your details and food preferences. You can add exercise if you like.'),btn(tr('Φόρτωση δοκιμής','Load demo'),'demo'))}
  ${state.profile&&!state.isDemo&&d.e.mode==='loss'&&d.e.pace!==null?`<p class="muted">${tr(`Στόχος ${fmt(d.e.target,1)} kg σε ${fmt(d.e.weeks,1)} εβδομάδες`,`Goal ${fmt(d.e.target,1)} kg in ${fmt(d.e.weeks,1)} weeks`)} · ${fmt(d.e.pace,2)} kg/${tr('εβδομάδα','week')}</p>`:''}
  <form id="profile-form" novalidate><div class="page-grid">
  <section class="card">${head(tr('Τα στοιχεία σου','Your details'))}<div class="fields">
@@ -354,7 +367,7 @@ function printPage(d){
 function render(focus=false){
  const current=page(),d=data();
  document.documentElement.lang=lang?'en':'el';
- qs('.brand small').textContent=tr('Εβδομαδιαία διατροφή','Weekly meal planning');
+ qs('.brand small').textContent=tr('Διατροφή & άσκηση','Meals & exercise');
  qs('.sidebar').setAttribute('aria-label',tr('Κεντρική πλοήγηση','Main navigation'));
  qs('#navigation').innerHTML=pageMenu().map(([id,label,i])=>`<a href="#${id}" class="nav-item" ${id===current?'aria-current="page"':''}>${icon(i)}<span>${label}</span></a>`).join('');
  qs('#language').innerHTML=icon('globe')+tr('EN','ΕΛ');
@@ -370,6 +383,10 @@ function render(focus=false){
 function updateGoalFields(){
  const form=qs('#profile-form');
  if(!form)return;
+ const place=form.elements.place.value;
+ for(const name of ['gear','level','duration','limited']){
+   form.elements[name].closest('label').hidden=place==='off'||(name==='gear'&&place!=='home');
+ }
  const mode=form.elements.goalMode.value, duration=form.elements.timeMode.value;
  for(const node of form.querySelectorAll('[data-goal]')) node.hidden=mode==='maintain'||(node.dataset.duration&&node.dataset.duration!==duration);
  const label=form.elements.goal.closest('label').querySelector('span');
@@ -574,7 +591,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
  const el=e.target;
  if(el.id==='library-slot'){librarySlot=el.value;render();qs('#library-slot').focus();}
- if(el.name==='goalMode'||el.name==='timeMode')updateGoalFields();
+ if(el.name==='goalMode'||el.name==='timeMode'||el.name==='place')updateGoalFields();
  if(el.closest('#profile-form'))el.removeAttribute('aria-invalid');
  if(el.id==='store-select'){
   state.store=el.value;

@@ -2,13 +2,17 @@
 
 Plan a week of Mediterranean meals, check what to buy and estimate the checkout cost in euros. The app opens in Greek and also supports English. It runs in your browser and saves your choices on that device.
 
+[Run the planner](#run-locally) · [Use the planner](#use-the-planner)
+
+The home screen shows today’s meals and the estimated cost for the whole week. Select **EN** to switch to English.
+
 ![Greek weekly planner with meals and grocery costs](docs/dashboard.jpg)
 
 **Try the demo.** Open a meal to see ingredient quantities, then mark something you already own in the grocery list. The estimated bill changes with the packs you still need to buy. A missing price makes the estimate incomplete.
 
 ## Optional exercise plan
 
-Choose home or gym in your profile, then select equipment, experience and time. The dashboard shows an example week with two strength sessions, two cardio sessions and recovery days. Choose “No routine” to switch it off. A reported movement limitation or an eligibility warning suppresses the routine.
+Choose home or gym in your profile, then set your experience and available time. For home workouts, choose the equipment you have. The dashboard shows an example week with two strength sessions, two cardio sessions and recovery days. Choose “No routine” to switch it off. A reported movement limitation or an eligibility warning suppresses the routine.
 
 This is a general planning aid. It cannot assess technique, injury risk, nutritional adequacy or medical needs. The sample week may fall short of [WHO activity recommendations](https://www.who.int/europe/news-room/fact-sheets/item/physical-activity). It does not add exercise calories to meal targets.
 
