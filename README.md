@@ -1,5 +1,7 @@
 # Πλάνο Υγείας
 
+**[Open the meal planner · Άνοιξε το Πλάνο Υγείας](https://nikosapostolo.github.io/plano-ygeias/)**
+
 Plan a week of Mediterranean meals, check what to buy and estimate the checkout cost in euros. The app opens in Greek and also supports English. It runs in your browser and saves your choices on that device.
 
 [Run the planner](#run-locally) · [Use the planner](#use-the-planner)
