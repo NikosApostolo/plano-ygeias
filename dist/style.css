@@ -246,3 +246,9 @@ dialog::backdrop{background:#1633279c}
  .planner-heading.with-photo{grid-template-columns:1.55fr 1fr}
  .planner-heading img{max-height:none}
 }
+
+.movement{margin-top:1rem}
+.movement dl div{display:grid;grid-template-columns:minmax(6rem,22%) 1fr;gap:.6rem;border-top:1px solid #dfe7df;padding:.7rem 0}
+.movement dt{font-weight:650}
+.movement dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:480px){.movement dl div{grid-template-columns:1fr;gap:.2rem}}

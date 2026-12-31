@@ -1,24 +1,26 @@
 # Πλάνο Υγείας
 
-A Greek-first, browser-local prototype for planning seven days of Mediterranean-style meals, groceries and checkout costs. The interface also supports English.
+Plan a week of Mediterranean meals, check what to buy and estimate the checkout cost in euros. The app opens in Greek and also supports English. It runs in your browser and saves your choices on that device.
 
-**[Open the full web app](https://plano-ygeias.nickaposto04.chatgpt.site/)** — no sign-in required. Set a goal, build a menu, swap meals, and plan your groceries.
+![Greek weekly planner with meals and grocery costs](docs/dashboard.jpg)
 
-## Download the offline app
+**Try the demo.** Open a meal to see ingredient quantities, then mark something you already own in the grocery list. The estimated bill changes with the packs you still need to buy. A missing price makes the estimate incomplete.
 
-Download the ZIP from [GitHub Releases](https://github.com/NikosApostolo/plano-ygeias/releases/latest), extract it, and open `index.html` in your browser. Keep the file in the same location and browser for access to saved profiles. Hosted and downloaded copies use separate storage.
+## Optional exercise plan
 
-If your browser restricts local files, serve the extracted folder with `python3 -m http.server 3000 --bind 127.0.0.1` and open `http://127.0.0.1:3000`. To rebuild the ZIP from source, install esbuild 0.25.12 on your PATH and run `python3 scripts/package.py` from the repository root.
+Choose home or gym in your profile, then select equipment, experience and time. The dashboard shows an example week with two strength sessions, two cardio sessions and recovery days. Choose “No routine” to switch it off. A reported movement limitation or an eligibility warning suppresses the routine.
+
+This is a general planning aid. It cannot assess technique, injury risk, nutritional adequacy or medical needs. The sample week may fall short of [WHO activity recommendations](https://www.who.int/europe/news-room/fact-sheets/item/physical-activity). It does not add exercise calories to meal targets.
 
 ## Run locally
 
 With Python 3 installed, serve the static files and open [http://localhost:8000](http://localhost:8000).
 
 ```sh
-python3 -m http.server 8000 --directory dist
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-On Codex Cloud, port 8000 is reserved. From the repository root run `python3 -m http.server 3000 --bind 0.0.0.0 --directory dist`. Python 3 and Node.js 24 or later are sufficient for local development and the test suite.
+Python 3 and Node.js 24 or later are sufficient for local development and the test suite.
 
 Run the calculation and storage tests from the repository root with Node.js 24 or later.
 
@@ -85,3 +87,7 @@ For example, using 200 g from a 500 g pack priced at €2 contributes €0.80 to
 To update the snapshot, check the official listing for the same product and add the product link, observation date, price, net or drained weight, sale unit and applicable region to `dist/prices.mjs`. For promotions, record the expiry and any conditions such as loyalty membership. Omit unverified prices. If an offer expires or the price is older than 14 days, the app flags the historical figure. An offer with no known expiry is marked unconfirmed. Personal price entries can still be managed under **Local prices**.
 
 An access check on 10 December 2026 tried ΑΒ Βασιλόπουλος, My market, Κρητικός and Market In. The Cloud network proxy denied access to those sites, as well as the existing retailers and USDA FoodData Central. No retailer listings or nutrition records were independently refreshed in this update. Automated checks validate the structure, documented states and calculations of the existing records.
+
+## Offline build
+
+To create a portable archive from this version, install esbuild 0.25.12 on your PATH and run `python3 scripts/package.py`. Browser storage is separate for different origins. See [the architecture notes](docs/architecture.md) for the meal and basket logic. Exercise options are in `dist/movement.mjs`.

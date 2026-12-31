@@ -1,3 +1,4 @@
+import { movementWeek, preferences } from './movement.mjs';
 import { foods } from './foods.mjs';
 import { recipes } from './recipes.mjs';
 import { prices } from './prices.mjs';
@@ -166,6 +167,18 @@ function costPanel(d){
 }
 const todayIndex=()=>(new Date().getDay()+6)%7;
 const dateLabel=()=>new Intl.DateTimeFormat(locale(),{weekday:'long',day:'numeric',month:'long'}).format(new Date());
+function activityCard(d){
+ const p=preferences(d.p);
+ if(p.place==='off')return '';
+ const week=movementWeek(p,d.e,lang);
+ const title=tr('Κίνηση μέσα στην εβδομάδα','Movement this week');
+ const days=tr(['Δευτέρα','Τρίτη','Τετάρτη','Πέμπτη','Παρασκευή','Σάββατο','Κυριακή'],['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']);
+ if(!week.length)return note(tr('Για εξατομικευμένη άσκηση ζήτησε καθοδήγηση από επαγγελματία υγείας.','Ask a health professional for advice before choosing activities.'));
+ return `<section class="card movement"><h2>${title}</h2>
+ <p>${tr('Ενδεικτικό πρόγραμμα · έως','Sample routine · up to')} ${p.duration} ${tr('λεπτά ανά προπόνηση, μαζί με προθέρμανση και διαλείμματα.','minutes per session, including warm-up and breaks.')}</p>
+ <dl>${week.map((session,i)=>`<div><dt>${days[i]}</dt><dd>${session}</dd></div>`).join('')}</dl>
+ <p class="small muted">${tr('Ξεκίνα ήπια, ξεκουράσου όσο χρειάζεσαι και σταμάτα αν νιώσεις πόνο ή ζάλη. Το πρόγραμμα δεν αλλάζει τις μερίδες σου.','Start gently, rest as needed and stop if you feel pain or dizziness. This routine does not change meal portions.')}</p></section>`;
+}
 function dashboard(d){
  const {e,plan}=d;
  const demoView=!state.profile||state.isDemo;
@@ -187,6 +200,7 @@ function dashboard(d){
    <section class="card">${head(demoView?tr('Σημερινά γεύματα · δοκιμή','Today’s meals · demo'):tr('Σημερινά γεύματα','Today’s meals'),'',link(tr('Εβδομάδα','Full week'),'meals','compact'))}${mealList(d)}</section>
    <section class="card">${head(tr('Αγορές εβδομάδας','Weekly groceries'),'',link(tr('Λίστα','List'),'grocery','compact'))}${costPanel(d)}</section>
  </div>
+ ${activityCard(d)}
  ${printable(d)}`;
 }
 const field=(label,control,help='')=>`<label class="field"><span>${esc(label)}</span>${control}${help?`<small>${esc(help)}</small>`:''}</label>`;
@@ -198,6 +212,15 @@ const allergens=()=>[
  ['dairy',tr('Γάλα','Milk')],['egg',tr('Αυγό','Egg')],['gluten',tr('Σιτηρά με γλουτένη','Gluten cereals')],
  ['nuts',tr('Ξηροί καρποί','Tree nuts')],['fish',tr('Ψάρι','Fish')],['sesame',tr('Σουσάμι','Sesame')],['legumes',tr('Όσπρια','Legumes')]
 ];
+function activityFields(profile){
+ const p=preferences(profile);
+ return `<section class="card"><h2>${tr('Άσκηση (προαιρετικά)','Exercise (optional)')}</h2><div class="fields">
+ ${field(tr('Πού γυμνάζεσαι;','Where do you train?'),sel('place',p.place,[['off',tr('Χωρίς πρόγραμμα','No routine')],['home',tr('Σπίτι','Home')],['gym',tr('Γυμναστήριο','Gym')]]))}
+ ${field(tr('Εξοπλισμός στο σπίτι','Home equipment'),sel('gear',p.gear,[['none',tr('Χωρίς εξοπλισμό','None')],['bands',tr('Λάστιχα','Bands')],['weights',tr('Αλτήρες','Dumbbells')]]))}
+ ${field(tr('Εμπειρία','Experience'),sel('level',p.level,[['new',tr('Ξεκινάω τώρα','Beginner')],['regular',tr('Τακτική άσκηση','Regular exercise')]]))}
+ ${field(tr('Λεπτά ανά προπόνηση','Minutes per session'),sel('duration',p.duration,['15','25','35'].map(x=>[x,x])))}
+ </div>${check('limited',tr('Έχω περιορισμούς στην κίνηση ή χρειάζομαι καθοδήγηση','I have movement limitations or need guidance'),p.limited)}</section>`;
+}
 function profilePage(d){
  const p=state.profile??{...demo,age:'',height:'',weight:'',goal:'',coef:'',region:'',budget:null,activity:'seated'};
  return `${title(tr('Προφίλ & στόχος','Profile & goal'),tr('Όσα χρειάζονται για να προσαρμοστεί το πλάνο σου.','Set your preferences and build your week.'),btn(tr('Φόρτωση δοκιμής','Load demo'),'demo'))}
@@ -228,6 +251,7 @@ function profilePage(d){
  ${field(tr('Χρόνος προετοιμασίας ανά γεύμα','Prep time per meal'),num('cook',p.cook,'min="5" max="240"'),tr('Λεπτά που ασχολείσαι με το φαγητό ανά γεύμα. Ο χρόνος αναμονής εμφανίζεται χωριστά στη συνταγή.','Minutes you spend preparing each meal. The recipe shows waiting time separately.'))}
  </div><div class="field-note">${check('batch',tr('Μαγείρεμα για σήμερα και αύριο','Cook for today and tomorrow'),p.batch)}<p class="small muted">${tr('Το μενού μπορεί να επαναλάβει μεσημεριανό ή βραδινό δύο διαδοχικές ημέρες. Θα δεις πόσο να μαγειρέψεις και για τις δύο μερίδες.','Lunch or dinner may repeat on consecutive days. The menu shows how much to cook for both portions.')}</p><h3 class="field-note">${tr('Αλλεργιογόνα προς αποκλεισμό','Allergens to exclude')}</h3><div class="checks">${allergens().map(([code,label])=>check('allergens',label,p.allergens.includes(code),code)).join('')}</div>${check('otherAllergy',tr('Άλλη αλλεργία ή ανάγκη που δεν εμφανίζεται','Another allergy or requirement not listed'),p.otherAllergy)}
  <p class="small muted field-note">${tr('Έλεγξε τις ετικέτες για ίχνη και επιμόλυνση. Τα στοιχεία συνταγών αφορούν τα καταγεγραμμένα συστατικά.','Check package labels for traces and cross-contact. Recipe filters use listed ingredients.')}</p></div></section>
+ ${activityFields(p)}
  </div><p id="form-error" role="alert" class="notice warn" tabindex="-1" hidden></p><div class="actions form-actions">
  <button class="button primary" type="submit">${icon('check')} ${tr('Δημιουργία πλάνου','Build my plan')}</button>
  ${btn(tr('Διαγραφή δεδομένων συσκευής','Delete device data'),'delete','','danger')}
@@ -422,10 +446,10 @@ function getProfile(form){
  const data=new FormData(form);
  const string=k=>String(data.get(k)??'').trim();
  const number=k=>string(k)?Number(string(k)):NaN;
- return {...(state.profile??demo),...Object.fromEntries(['goalMode','timeMode','date','coef','region','activity','diet'].map(k=>[k,string(k)])),
+ return {...(state.profile??demo),...Object.fromEntries(['goalMode','timeMode','date','coef','region','activity','diet','gear','place','level','duration'].map(k=>[k,string(k)])),
  ...Object.fromEntries(['age','height','weight','goal','weeks','cook'].map(k=>[k,number(k)])),
  budget:string('budget')?number('budget'):null,
- ...Object.fromEntries(['pregnancy','ed','medical','otherAllergy','batch'].map(k=>[k,data.has(k)])),
+ ...Object.fromEntries(['pregnancy','ed','medical','otherAllergy','batch','limited'].map(k=>[k,data.has(k)])),
  allergens:data.getAll('allergens')};
 }
 function applyPlan(plan,focusSelector){
