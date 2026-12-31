@@ -164,7 +164,10 @@ export function priceOptions(id,overrides={},region='') {
 }
 export function purchase(need,entry){
  const count=entry.loose?null:Math.ceil(need/entry.pack);
- return {count, cash:entry.loose?Math.round(need/entry.pack*entry.price*100)/100:Math.round(count*entry.price*100)/100,
+ // Multiply in cents before dividing so half-cent amounts round up.
+ const cents=Number((entry.price*100).toFixed(8));
+ const cash=Math.round(entry.loose?need*cents/entry.pack:count*cents)/100;
+ return {count, cash,
    purchased:entry.loose?need:count*entry.pack};
 }
 export function basket(plan, {book=recipes, pantry={}, overrides={}, region='', store='', today=localDate()}={}) {
