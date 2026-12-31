@@ -8,7 +8,7 @@ The home screen shows today’s meals and the estimated cost for the whole week.
 
 ![Greek weekly planner with meals and grocery costs](docs/dashboard.jpg)
 
-**Try the demo.** Open a meal to see ingredient quantities, then mark something you already own in the grocery list. The estimated bill changes with the packs you still need to buy. A missing price makes the estimate incomplete.
+**Try the demo.** The listed grocery prices are a November 2026 snapshot. Check the date and enter local prices before relying on the budget. Open a meal to see ingredient quantities, then mark something you already own in the grocery list. The estimated bill changes with the packs you still need to buy. A missing price makes the estimate incomplete.
 
 ## Optional exercise plan
 
@@ -24,7 +24,7 @@ With Python 3 installed, serve the static files and open [http://localhost:8000]
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Python 3 and Node.js 24 or later are sufficient for local development and the test suite.
+The planner runs without a server account. Your entries stay in this browser. Clearing site data removes them.
 
 Run the calculation and storage tests from the repository root with Node.js 24 or later.
 
