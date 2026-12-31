@@ -170,11 +170,20 @@ export function purchase(need,entry){
  return {count, cash,
    purchased:entry.loose?need:count*entry.pack};
 }
-export function basket(plan, {book=recipes, pantry={}, overrides={}, region='', store='', today=localDate()}={}) {
+export function basket(plan, config={}) {
+ return calculateBasket(plan,config);
+}
+
+function calculateBasket(plan, {book=recipes, pantry={}, overrides={}, region='', store='', today=localDate()}, cache) {
  const all={}; const listings=new Map();
- for(const day of plan??[]) for(const meal of day) for(const [id,g] of ingredients(meal,book)) all[id]=(all[id]||0)+g;
+ for(const day of plan??[]) for(const meal of day) {
+   const portions=cache?.meals.get(meal)??ingredients(meal,book);
+   cache?.meals.set(meal,portions);
+   for(const [id,g] of portions) all[id]=(all[id]||0)+g;
+ }
  for(const [id,g] of Object.entries(all)){
-   const choices=priceOptions(id,overrides,region);
+   const choices=cache?.prices.get(id)??priceOptions(id,overrides,region);
+   cache?.prices.set(id,choices);
    listings.set(id,choices);
    const entry=store?choices.find(x=>x.store===store):choices[0];
    const required=purchaseGrams(id,g,entry);
@@ -195,7 +204,8 @@ export function basket(plan, {book=recipes, pantry={}, overrides={}, region='', 
  const ingredientKnown=rows.filter(r=>r.cost!==null);
  const cost=ingredientKnown.reduce((v,r)=>v+r.cost,0);
  const checkout=cashKnown.reduce((v,r)=>v+r.cash,0);
- const selectedStores=new Set([...listings.values()].flatMap(choices=>choices.map(entry=>entry.store)));
+ // Internal swap candidates only need coverage for the selected store.
+ const selectedStores=cache?new Set():new Set([...listings.values()].flatMap(choices=>choices.map(entry=>entry.store)));
  if(store) selectedStores.add(store);
  const coverage=[...selectedStores].map(name=>{
    let needed=0, priced=0;
@@ -222,7 +232,9 @@ export function optionsFor(plan, day, slot,p,book=recipes){
  });
 }
 export function budgetSwap(plan,p,config={}){
- const old=basket(plan,config);
+ // Alternatives share unchanged meals and prices only within this search.
+ const cache={meals:new Map(),prices:new Map()};
+ const old=calculateBasket(plan,config,cache);
  if(p.budget===null||old.total<=p.budget) return null;
  const book=config.book??recipes;
  const unknownSignature=x=>JSON.stringify(x.rows.filter(r=>r.need>0&&r.cash===null)
@@ -232,7 +244,7 @@ export function budgetSwap(plan,p,config={}){
  for(let day=0;day<plan.length;day++) for(let slot=0;slot<slots.length;slot++){
    for(const alternative of optionsFor(plan,day,slot,p,book)){
      const next=plan.with(day,plan[day].with(slot,alternative));
-     const after=basket(next,config);
+     const after=calculateBasket(next,config,cache);
      if(config.store&&!after.stores.includes(config.store))continue;
      const delta=Math.round((after.total-old.total)*100)/100;
      // Compare the same unpriced requirements, so missing prices never count as savings.

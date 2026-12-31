@@ -321,3 +321,15 @@ test('each daily nutrient total matches the rounded portions on the menu',()=>{
    }
  }
 });
+
+test('swap searches respect pantry changes and leave the original week intact',()=>{
+ const p={...demo,budget:1}, plan=weekly(p), original=structuredClone(plan);
+ const before=basket(plan);
+ const swap=budgetSwap(plan,p);
+ assert.ok(swap);
+ assert.equal(swap.delta,Math.round((basket(swap.next).total-before.total)*100)/100);
+ const pantry=Object.fromEntries(before.rows.map(r=>[r.id,r.required]));
+ assert.equal(budgetSwap(plan,p,{pantry}),null);
+ assert.deepEqual(plan,original);
+ assert.equal(budgetSwap(plan,p).delta,swap.delta);
+});
