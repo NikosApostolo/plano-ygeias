@@ -4,7 +4,7 @@ import { foods } from '../dist/foods.mjs';
 import { prices } from '../dist/prices.mjs';
 import { recipes } from '../dist/recipes.mjs';
 import { basket, budgetSwap, dayNutrition, demo, estimate, makePlan, nutrients, optionsFor,
- purchaseGrams, safeRecipe, validate, weightTrend } from '../dist/engine.mjs';
+ purchase, purchaseGrams, safeRecipe, validate, weightTrend } from '../dist/engine.mjs';
 
 const date = '2026-11-24';
 const weekly = p => makePlan(p,estimate(p,date));
@@ -295,4 +295,29 @@ test('prep filters use hands-on minutes and paired portions sum rounded grams',a
  const plan=[[null,{id:'fixture',scale:.75}],[null,{id:'fixture',scale:1.15}]];
  assert.deepEqual(pairedPortions(plan,1,1,book),{first:0,items:[['lentils',192]]});
  assert.equal(pairedPortions(plan,0,0,book),null);
+});
+
+test('loose goods round half a cent up and packs charge for the whole pack',()=>{
+ const listing={pack:1000,price:2.01,loose:true};
+ assert.equal(purchase(500,listing).cash,1.01);
+ assert.equal(purchase(499,listing).cash,1);
+ assert.equal(purchase(1001,{...listing,loose:false}).cash,4.02);
+});
+
+test('each daily nutrient total matches the rounded portions on the menu',()=>{
+ for(const coef of ['male','female']){
+   const plan=weekly({...demo,coef});
+   assert.equal(plan.length,7);
+   for(const day of plan){
+     const expected=[0,0,0,0,0];
+     for(const meal of day){
+       const recipe=recipes.find(r=>r.id===meal.id);
+       for(const [id,g] of Object.entries(recipe.items)){
+         const portion=Math.max(1,Math.round(g*meal.scale));
+         foods[id].n.forEach((v,i)=>expected[i]+=portion*v/100);
+       }
+     }
+     dayNutrition(day).forEach((value,i)=>assert.ok(Math.abs(value-expected[i])<1e-8));
+   }
+ }
 });
